@@ -4,15 +4,15 @@
 @font-face{font-family:"Inter";src:url("/assets/fonts/inter.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 
 :root{
-  --navy:#030318;
-  --slate:#0F172A;
-  --violet:#7c3aed;
-  --cyan:#22d3ee;
-  --lilac:#a78bfa;
-  --mist:#ede9fe;
-  --mist-80:rgba(237,233,254,.8);
-  --mist-60:rgba(237,233,254,.6);
-  --line:rgba(167,139,250,.16);
+  --navy:#000;
+  --slate:#000;
+  --violet:#fff;
+  --cyan:#fff;
+  --lilac:#fff;
+  --mist:#fff;
+  --mist-80:rgba(255,255,255,.8);
+  --mist-60:rgba(255,255,255,.6);
+  --line:rgba(255,255,255,.14);
   --ease:cubic-bezier(.22,1,.36,1);
   --px:20px;
   --max:1180px;
@@ -26,7 +26,7 @@
 .sp *,.sp *::before,.sp *::after{box-sizing:border-box}
 .sp a{color:inherit}
 .sp :focus-visible{outline:1px solid var(--cyan);outline-offset:4px}
-.sp-glow{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(60vmax 50vmax at 85% -10%,rgba(124,58,237,.26),rgba(124,58,237,0) 70%),radial-gradient(50vmax 40vmax at -10% 60%,rgba(34,211,238,.08),rgba(34,211,238,0) 70%),var(--slate)}
+.sp-glow{position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--slate)}
 .wrap{width:100%;max-width:var(--max);margin:0 auto;padding:0 var(--px)}
 .serif{font-family:"Fraunces","Times New Roman",serif;font-weight:200;font-variation-settings:"opsz" 144;letter-spacing:-.025em}
 /* Fremhævede ord i overskrifter: hvide og i Fraunces' kursiv (tidligere et cyan-lilla farveforløb) */
@@ -34,7 +34,7 @@
 
 /* Header */
 .sp-hdr{position:fixed;top:0;left:0;right:0;z-index:50;transition:background-color .4s,box-shadow .4s}
-.sp-hdr.solid{background:rgba(15,23,42,.75);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--line)}
+.sp-hdr.solid{background:rgba(0,0,0,.75);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--line)}
 .sp-bar{display:flex;align-items:center;justify-content:space-between;gap:24px;height:72px;padding:0 var(--px);font-size:10px;font-weight:500;letter-spacing:.15em;text-transform:uppercase}
 .sp-bar a{text-decoration:none}
 .sp-right{display:flex;align-items:center;gap:28px}
@@ -66,11 +66,11 @@
 .prose li{margin-top:8px}
 .prose li::marker{color:var(--cyan)}
 .prose strong{color:#fff;font-weight:600}
-.prose a{color:var(--cyan)}
-.prose pre{max-width:100%;margin:16px 0 0;padding:18px 20px;overflow-x:auto;border-radius:14px;background:rgba(237,233,254,.04);box-shadow:inset 0 0 0 1px var(--line);font-size:14px;line-height:1.6}
+.prose a{color:#fff;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.4)}
+.prose pre{max-width:100%;margin:16px 0 0;padding:18px 20px;overflow-x:auto;border-radius:14px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--line);font-size:14px;line-height:1.6}
 .prose code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;color:#fff}
 .prose pre code{font-size:inherit;color:var(--mist-80)}
-.note{margin-top:28px!important;padding:18px 22px;border-radius:14px;background:rgba(34,211,238,.06);box-shadow:inset 0 0 0 1px rgba(34,211,238,.22);font-size:15px!important}
+.note{margin-top:28px!important;padding:18px 22px;border-radius:14px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);font-size:15px!important}
 
 /* Kort: én liste i stil med "Fire discipliner. Ét studie." på forsiden. Felterne er åbne og har en
    tynd linje over, mellem og under sig. Titel og beskrivelse står tæt sammen, og pilen til højre
@@ -106,9 +106,9 @@
 .faq-head h2{margin:0}
 .faq-search{position:relative;flex:0 1 320px;display:flex;align-items:center}
 .faq-search svg{position:absolute;left:16px;color:var(--mist-60);pointer-events:none}
-.faq-search input{width:100%;padding:12px 16px 12px 44px;border:0;border-radius:999px;background:rgba(237,233,254,.06);box-shadow:inset 0 0 0 1px var(--line);color:#fff;font:inherit;font-size:15px;transition:box-shadow .3s,background-color .3s}
+.faq-search input{width:100%;padding:12px 16px 12px 44px;border:0;border-radius:999px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);color:#fff;font:inherit;font-size:15px;transition:box-shadow .3s,background-color .3s}
 .faq-search input::placeholder{color:var(--mist-60)}
-.faq-search input:focus{outline:none;background:rgba(237,233,254,.09);box-shadow:inset 0 0 0 1px rgba(34,211,238,.6),0 0 0 4px rgba(34,211,238,.12)}
+.faq-search input:focus{outline:none;background:rgba(255,255,255,.09);box-shadow:inset 0 0 0 1px rgba(255,255,255,.5),0 0 0 4px rgba(255,255,255,.1)}
 .faq-group.is-empty > h2{display:none}
 .faq-group.is-empty .faq-head h2{visibility:hidden}
 .faq-group.is-empty:not(:first-child){display:none}
@@ -132,12 +132,12 @@
 .posts .post:last-child{border-bottom:1px solid var(--line)}
 .post time,.post .meta{font-size:12px;letter-spacing:.06em;color:var(--mist-60)}
 .post h2,.post h3{margin:8px 0 8px;font-family:"Fraunces",serif;font-weight:300;font-size:clamp(24px,2.6vw,34px);line-height:1.1;letter-spacing:-.02em;color:#fff;transition:color .3s}
-a.post:hover h2,a.post:hover h3{color:var(--cyan)}
+a.post:hover h2,a.post:hover h3{color:rgba(255,255,255,.7)}
 .post p{margin:0;max-width:var(--read);color:var(--mist-80)}
 .planned{max-width:880px;margin:48px 0 0;padding:0;list-style:none}
 .planned li{padding:14px 0;border-top:1px solid var(--line);color:var(--mist-60)}
 .art-meta{margin:22px 0 0;font-size:13px;color:var(--mist-60)}
-.art-meta a{text-decoration:underline;text-decoration-color:rgba(237,233,254,.3);text-underline-offset:3px}
+.art-meta a{text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px}
 
 /* Afsluttende kontaktfelt */
 .ending{padding:clamp(80px,12vw,160px) 0;border-top:1px solid var(--line);text-align:center}
@@ -164,7 +164,7 @@ a.post:hover h2,a.post:hover h3{color:var(--cyan)}
 /* Juridiske sider */
 .legal{max-width:760px}
 .legal h2{font-size:clamp(24px,2.6vw,32px)}
-.legal code{font-size:.85em;padding:.1em .35em;border-radius:6px;background:rgba(237,233,254,.08);word-break:break-all}
+.legal code{font-size:.85em;padding:.1em .35em;border-radius:6px;background:rgba(255,255,255,.08);word-break:break-all}
 .legal ol{padding-left:1.3em}
 mark.todo{padding:.05em .4em;border-radius:6px;background:rgba(250,204,21,.16);box-shadow:inset 0 0 0 1px rgba(250,204,21,.45);color:#fde68a;font-weight:500}
 
@@ -172,3 +172,12 @@ mark.todo{padding:.05em .4em;border-radius:6px;background:rgba(250,204,21,.16);b
 .foot-links{display:flex;flex-wrap:wrap;gap:8px 22px}
 .foot-links a{text-decoration:none}
 .foot-links a:hover{color:var(--mist)}
+
+/* Menuen på undersiderne: sort og hvid. Forsiden beholder sin egen menu fra menu.css */
+.sp .vm,.sp .vm-burger{--navy:#000;--slate:#000;--violet:#fff;--cyan:#fff;--lilac:#fff;--mist:#fff;--mist-80:rgba(255,255,255,.8);--mist-60:rgba(255,255,255,.6);--line:rgba(255,255,255,.14)}
+.sp .vm{background:#000}
+.sp .vm-toggle{background:rgba(255,255,255,.06)}
+.sp .vm-toggle:hover{background:rgba(255,255,255,.12)}
+.sp .vm-aside a.mail{border-bottom-color:rgba(255,255,255,.3)}
+.sp .socials a{box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.sp .socials a:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
