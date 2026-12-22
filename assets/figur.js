@@ -1,7 +1,8 @@
 // Figuren fra forsidens bund: en video, der spoles frem og tilbage med musen,
 // og hvor kun den røde baggrund farves over i Vantas violet.
 // Bruges på forsiden (#kontakt) og som baggrund på /kontakt.
-//   vantaFigur(scene, video, canvas, { position: 0.7 })
+//   vantaFigur(scene, video, canvas, { position: 0.7, tone: "black" })
+// tone: "black" farver den røde baggrund sort i stedet for violet (bruges på /kontakt).
 // scene: elementet, der får klassen "recolor", når den omfarvede version er klar.
 (function () {
   var SENSITIVITY = 0.8;
@@ -17,6 +18,7 @@
 
   window.vantaFigur = function (scene, video, cv, opts) {
     var pos = (opts && opts.position) != null ? opts.position : 0.7;
+    var black = !!(opts && opts.tone === "black");
 
     // Videoen afspilles ikke – den spoles frem og tilbage, når musen bevæger sig vandret
     var prevX = null, targetTime = 0, seeking = false;
@@ -67,9 +69,11 @@
         // nuance: hvor tæt på ren rød (g og b lave i forhold til hinanden)
         var hueOff = (g - b) / (mx - mn + 1);         // 0 = rød/magenta, 1 = orange
         // Baggrunden: meget mættet, ren rød og ikke mørk. Hår og bryn er mere orange (hueOff > 0.1) eller mørkere.
-        var w = ss(0.6, 0.8, sat) * (1 - ss(0.03, 0.09, hueOff)) * ss(70, 115, mx);
+        // På sort tages også de mørkere røde dele af baggrunden med, ellers står de som rødlige pletter.
+        var w = ss(0.6, 0.8, sat) * (1 - ss(0.03, 0.09, hueOff)) * (black ? ss(15, 60, mx) : ss(70, 115, mx));
         if (w <= 0) continue;
-        var nr = M[0] * r + M[1] * g + M[2] * b, ng = M[3] * r + M[4] * g + M[5] * b, nb = M[6] * r + M[7] * g + M[8] * b;
+        var nr = 0, ng = 0, nb = 0; // sort
+        if (!black) { nr = M[0] * r + M[1] * g + M[2] * b; ng = M[3] * r + M[4] * g + M[5] * b; nb = M[6] * r + M[7] * g + M[8] * b; }
         d[i] = r + (nr - r) * w; d[i + 1] = g + (ng - g) * w; d[i + 2] = b + (nb - b) * w;
       }
       cx.putImageData(img, 0, 0);
