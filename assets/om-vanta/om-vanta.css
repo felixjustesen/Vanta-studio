@@ -1,0 +1,11 @@
+/* Om Vanta: sølvskulpturen bag indholdet (assets/om-vanta/om-vanta-3d.js).
+   Den starter under heroens tekst og knap, glider op med siden og står derefter fast i midten
+   resten af vejen ned (position: sticky). Dæmpet, så teksten ovenpå er let at læse. */
+body{position:relative} /* kun på Om Vanta: sporet kan gå helt ned til bunden af siden */
+.ov-track{position:absolute;left:0;right:0;top:var(--ov-start,70vh);bottom:0;z-index:-1;pointer-events:none}
+.ov-bg{--ov-size:min(80vmin,760px);position:sticky;top:calc(50vh - var(--ov-size) / 2);top:calc(50svh - var(--ov-size) / 2);width:var(--ov-size);aspect-ratio:1;margin:0 auto;opacity:.42;user-select:none}
+@media (max-width:640px){.ov-bg{--ov-size:min(92vw,58vh)}}
+.ov-bg img,.ov-bg canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.ov-bg canvas{opacity:0}
+.ov-bg.ready canvas{opacity:1}
+.ov-bg.ready img{visibility:hidden}

@@ -27,6 +27,7 @@
 <link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/menu.css">
 <link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/om-vanta/om-vanta.css">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -193,7 +194,7 @@
 <p>En hjemmeside er som udgangspunkt klar inden for 14 dage. Den præcise tidsramme afhænger af projektets omfang, men du kender den, før arbejdet går i gang.</p>
 <h2 class="serif">Det kan du forvente</h2>
 <ul>
-<li>Du taler med den samme person hele vejen.</li>
+<li>Du taler med de samme mennesker hele vejen.</li>
 <li>Du får svar inden for 24 timer.</li>
 <li>Du får et ærligt svar på, hvad der kan lade sig gøre. Om en løsning kan kobles på dine nuværende systemer, afhænger fx af, hvad de giver teknisk adgang til – det undersøger vi, før vi lover noget.</li>
 <li>Du får ingen løfter om bestemte placeringer på Google eller i AI-svar. Det bestemmer tjenesterne selv, men vi giver din virksomhed de bedste forudsætninger.</li>
@@ -215,6 +216,22 @@
   </div>
   <div class="foot-legal"><span>© 2026 Vanta Studio</span><nav class="foot-links" aria-label="Juridisk og genveje"><a href="/ydelser">Ydelser</a><a href="/metode">Metode</a><a href="/om-vanta">Om Vanta</a><a href="/indsigter">Indsigter</a><a href="/faq">FAQ</a><a href="/kontakt">Kontakt</a><a href="/privacy-policy">Privatlivspolitik</a><a href="/terms-of-service">Handelsvilkår</a></nav></div>
 </div></footer>
+<div class="ov-track" aria-hidden="true"><div class="ov-bg"><img src="/assets/om-vanta/om-vanta-start.webp" width="1600" height="1600" alt="" decoding="async"></div></div>
+<script>
+// Skulpturen starter under heroens tekst og knap; når dens midte når skærmens midte, står den fast der (position: sticky)
+(function () {
+  var track = document.querySelector(".ov-track"), end = document.querySelector(".pg-hero .actions");
+  if (!track || !end) return;
+  function place() {
+    var y = end.getBoundingClientRect().bottom + window.scrollY;
+    track.style.setProperty("--ov-start", Math.round(y + 48) + "px");
+  }
+  place();
+  window.addEventListener("resize", place);
+  window.addEventListener("load", place);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+})();
+</script>
 <div class="vm" id="vm" role="dialog" aria-modal="true" aria-label="Menu">
   <div class="vm-top"><a href="/" style="color:inherit;text-decoration:none">Vanta Studio</a><button class="vm-close" type="button" aria-label="Luk menu"><i></i><i></i></button></div>
   <div class="vm-body">
@@ -227,5 +244,7 @@
   </div>
 </div>
 <script src="/assets/menu.js" defer></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module" src="/assets/om-vanta/om-vanta-3d.js"></script>
 </body>
 </html>
