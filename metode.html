@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Metode – Vanta Studio</title>
-<meta name="description" content="Jeg starter ikke med løsningen. Jeg starter med problemet. Sådan arbejder Vanta Studio – fra analyse til hjemmesider, AI og automatisering, der løser konkrete udfordringer.">
+<meta name="description" content="Vi starter ikke med løsningen. Vi starter med problemet. Sådan arbejder Vanta Studio – fra analyse til hjemmesider, AI og automatisering, der løser konkrete udfordringer.">
 <link rel="canonical" href="https://www.vantastudio.dk/metode">
 <!-- vm:seo -->
 <meta property="og:type" content="website">
 <meta property="og:locale" content="da_DK">
 <meta property="og:site_name" content="Vanta Studio">
 <meta property="og:title" content="Metode – fra analyse til løsning | Vanta Studio">
-<meta property="og:description" content="Jeg starter ikke med løsningen. Jeg starter med problemet. Sådan går Vanta Studio fra analyse til hjemmesider, AI og automatisering.">
+<meta property="og:description" content="Vi starter ikke med løsningen. Vi starter med problemet. Sådan går Vanta Studio fra analyse til hjemmesider, AI og automatisering.">
 <meta property="og:url" content="https://www.vantastudio.dk/metode">
-<meta property="og:image" content="https://www.vantastudio.dk/assets/og-vanta.jpg">
+<meta property="og:image" content="https://www.vantastudio.dk/assets/og-vanta-logo.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Metode – fra analyse til løsning | Vanta Studio">
-<meta name="twitter:description" content="Jeg starter ikke med løsningen. Jeg starter med problemet. Sådan går Vanta Studio fra analyse til hjemmesider, AI og automatisering.">
+<meta name="twitter:description" content="Vi starter ikke med løsningen. Vi starter med problemet. Sådan går Vanta Studio fra analyse til hjemmesider, AI og automatisering.">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -32,7 +32,7 @@
    "name": "Vanta Studio",
    "url": "https://www.vantastudio.dk/",
    "email": "kontakt@vantastudio.dk",
-   "image": "https://www.vantastudio.dk/assets/og-vanta.jpg",
+   "image": "https://www.vantastudio.dk/assets/og-vanta-logo.jpg",
    "logo": "https://www.vantastudio.dk/icon-512.png",
    "description": "Dansk digitalt bureau, der udvikler hjemmesider, AI-løsninger og automatiseringer til virksomheder.",
    "disambiguatingDescription": "Selvstændigt dansk digitalt bureau, grundlagt og drevet af Felix Nylander Justesen og medejet af Sander Rasmussen. Vanta Studio arbejder med webdesign, synlighed i Google og AI-søgning (SEO, AEO og GEO), AI og automatisering samt digitale systemer som CRM og booking.",
@@ -206,6 +206,30 @@ section{position:relative}
   .crit:hover .crit-nr,.crit:hover .crit-icon{color:var(--cyan)}
 }
 @media (max-width:899px){.crit{min-height:0}.crit-top{padding-bottom:28px}}
+/* Sølvmodellen med kriterierne som dropdown på hvert objekt (assets/metode/kriterier-3d.js) */
+.crit-model{position:relative;z-index:2;aspect-ratio:43/15;margin:0 0 clamp(150px,15vw,190px);background:#000}
+.crit-model img,.crit-model canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+.crit-model canvas{opacity:0;transition:opacity .6s var(--ease)}
+.crit-model.ready canvas{opacity:1}
+.crit-model.ready img{opacity:0;transition:opacity .6s var(--ease)}
+.crit-model-zones{position:absolute;inset:0}
+.crit-btn{position:absolute;left:var(--zl);top:var(--zt);width:var(--zw);height:var(--zh);padding:0;border:0;border-radius:18px;background:none;cursor:pointer}
+.crit-model.ready .crit-btn{cursor:inherit}
+.crit-btn:focus-visible{outline:1px solid rgba(255,255,255,.5);outline-offset:4px}
+.crit-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Dropdown: glider ned oppefra og fader ind; indholdet følger forskudt */
+.crit-pop{--w:min(320px,100%);position:absolute;top:calc(100% - 6px);left:clamp(0px,calc(var(--x) - var(--w) / 2),calc(100% - var(--w)));width:var(--w);padding:20px 22px 22px;border-radius:18px;background:#0b0b0b;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);pointer-events:none;opacity:0;visibility:hidden;transform:translateY(-14px);clip-path:inset(0 0 100% 0 round 18px);transition:opacity .2s ease,transform .24s ease,clip-path .24s ease,visibility 0s linear .24s}
+.crit-zone.open .crit-pop{opacity:1;visibility:visible;transform:none;clip-path:inset(0 0 0 0 round 18px);transition:opacity .4s var(--ease),transform .6s var(--ease),clip-path .6s var(--ease),visibility 0s}
+.crit-pop > *{opacity:0;transform:translateY(-8px);transition:opacity .15s ease,transform .15s ease}
+.crit-zone.open .crit-pop > *{opacity:1;transform:none;transition:opacity .45s var(--ease),transform .55s var(--ease)}
+.crit-zone.open .crit-pop-nr{transition-delay:.08s}
+.crit-zone.open .crit-pop h3{transition-delay:.14s}
+.crit-zone.open .crit-pop p{transition-delay:.2s}
+.crit-pop-nr{display:block;margin-bottom:10px;font-size:12px;letter-spacing:.2em;color:var(--mist-50)}
+.crit-pop h3{margin:0;font-size:clamp(24px,2.2vw,30px);line-height:1.05}
+.crit-pop p{margin:10px 0 0;font-size:15px;line-height:1.55;color:var(--mist-70)}
+@media (max-width:639px){.crit-pop{left:0;width:100%}.crit-model{margin-bottom:180px}}
+@media (prefers-reduced-motion:reduce){.crit-pop,.crit-pop > *,.crit-zone.open .crit-pop,.crit-zone.open .crit-pop > *{transform:none;clip-path:none;transition-property:opacity,visibility}}
 
 /* Konklusionen under kortene */
 .verdict{display:grid;gap:18px 64px;margin-top:clamp(44px,5vw,72px);padding-top:clamp(28px,3vw,40px);border-top:1px solid var(--line)}
@@ -314,10 +338,10 @@ body .socials a:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1p
   <!-- Hero -->
   <section class="hero wrap" aria-labelledby="hero-titel">
     <h1 id="hero-titel" class="serif">
-      <span class="l1">Jeg starter ikke med <span class="strike">løsningen.</span></span>
-      <span class="l2">Jeg starter med <span class="grad">problemet.</span></span>
+      <span class="l1">Vi starter ikke med <span class="strike">løsningen.</span></span>
+      <span class="l2">Vi starter med <span class="grad">problemet.</span></span>
     </h1>
-    <p class="hero-lead">Vanta Studio er en digital samarbejdspartner. Jeg undersøger, hvordan din virksomhed fungerer i dag, finder de steder, hvor I mister <strong>kunder, tid eller muligheder</strong> – og bygger de digitale løsninger, der løser netop dem.</p>
+    <p class="hero-lead">Vanta Studio er en digital samarbejdspartner. Vi undersøger, hvordan din virksomhed fungerer i dag, finder de steder, hvor I mister <strong>kunder, tid eller muligheder</strong> – og bygger de digitale løsninger, der løser netop dem.</p>
   </section>
 
   <!-- Tre kriterier -->
@@ -325,43 +349,28 @@ body .socials a:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1p
     <div class="wrap">
       <div class="sec-head rv">
         <h2 class="serif" id="kriterier-titel">Tre kriterier. <span class="grad">Ét mål.</span></h2>
-        <p>Jeg undersøger, hvor din virksomhed har mulighed for at blive mere effektiv eller lønsom. En digital løsning skal kunne gøre mindst én af tre ting.</p>
+        <p>Vi undersøger, hvor din virksomhed har mulighed for at blive mere effektiv eller lønsom. En digital løsning skal kunne gøre mindst én af tre ting.</p>
       </div>
-      <ol class="crits">
-        <li class="rv">
-          <article class="crit">
-            <div class="crit-top">
-              <span class="crit-nr">01</span>
-              <svg class="crit-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-            </div>
-            <h3 class="serif">Spar tid</h3>
-            <p>Frigør tid fra gentagne opgaver og manuelle processer.</p>
-          </article>
-        </li>
-        <li class="rv" style="--d:120">
-          <article class="crit">
-            <div class="crit-top">
-              <span class="crit-nr">02</span>
-              <svg class="crit-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>
-            </div>
-            <h3 class="serif">Spar penge</h3>
-            <p>Reducér unødvendige omkostninger og ressourceforbrug.</p>
-          </article>
-        </li>
-        <li class="rv" style="--d:240">
-          <article class="crit">
-            <div class="crit-top">
-              <span class="crit-nr">03</span>
-              <svg class="crit-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17 9 11l4 4 8-8"/><path d="M15 7h6v6"/></svg>
-            </div>
-            <h3 class="serif">Øg omsætningen</h3>
-            <p>Skab flere henvendelser, bedre kundeloyalitet og øget salg.</p>
-          </article>
-        </li>
-      </ol>
+      <div class="crit-model rv" id="crit-model">
+        <img src="/assets/metode/metoder-silver.webp" width="2580" height="900" loading="lazy" decoding="async" alt="Sølvmodel med et ur, en stak mønter og et stigende søjlediagram for de tre kriterier">
+        <div class="crit-model-zones">
+          <div class="crit-zone" style="--x:17.2%;--zl:9.6%;--zt:20%;--zw:15.2%;--zh:45%">
+            <button type="button" class="crit-btn" aria-expanded="false" aria-controls="crit-1"><span>Spar tid</span></button>
+            <div class="crit-pop" id="crit-1"><span class="crit-pop-nr">01</span><h3 class="serif">Spar tid</h3><p>Frigør tid fra gentagne opgaver og manuelle processer.</p></div>
+          </div>
+          <div class="crit-zone" style="--x:49.9%;--zl:42.4%;--zt:25%;--zw:14.9%;--zh:37%">
+            <button type="button" class="crit-btn" aria-expanded="false" aria-controls="crit-2"><span>Spar penge</span></button>
+            <div class="crit-pop" id="crit-2"><span class="crit-pop-nr">02</span><h3 class="serif">Spar penge</h3><p>Reducér unødvendige omkostninger og ressourceforbrug.</p></div>
+          </div>
+          <div class="crit-zone" style="--x:82.6%;--zl:74.4%;--zt:14%;--zw:16.5%;--zh:55%">
+            <button type="button" class="crit-btn" aria-expanded="false" aria-controls="crit-3"><span>Øg omsætningen</span></button>
+            <div class="crit-pop" id="crit-3"><span class="crit-pop-nr">03</span><h3 class="serif">Øg omsætningen</h3><p>Skab flere henvendelser, fasthold flere af dine kunder og øg salget.</p></div>
+          </div>
+        </div>
+      </div>
       <div class="verdict rv" style="--d:360">
-        <blockquote class="serif">Hvis en løsning ikke skaber værdi på mindst ét af de tre områder, er det ikke en løsning, jeg anbefaler.</blockquote>
-        <p>Jeg starter med at forstå din forretning. Derefter vurderer jeg, hvor digitale løsninger kan skabe reel værdi – uanset om det handler om at spare tid, reducere omkostninger eller skabe mere omsætning.</p>
+        <blockquote class="serif">Hvis en løsning ikke skaber værdi på mindst ét af de tre områder, er det ikke en løsning, vi anbefaler.</blockquote>
+        <p>Vi starter med at forstå din forretning. Derefter vurderer vi, hvor digitale løsninger kan skabe reel værdi – uanset om det handler om at spare tid, reducere omkostninger eller skabe mere omsætning.</p>
       </div>
     </div>
   </section>
@@ -371,15 +380,15 @@ body .socials a:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1p
     <div class="wrap method">
       <div class="method-aside rv">
         <h2 class="serif" id="metoden-titel">Fra analyse til løsning</h2>
-        <p>Jeg anbefaler først noget, når jeg forstår, hvordan jeres virksomhed hænger sammen. Derfor følger hvert samarbejde den samme metode – men ender sjældent med den samme løsning.</p>
+        <p>Vi anbefaler først noget, når vi forstår, hvordan jeres virksomhed hænger sammen. Derfor følger hvert samarbejde den samme metode – men ender sjældent med den samme løsning.</p>
         <nav class="rail" aria-label="Trinene">
           <span class="rail-fill" aria-hidden="true"></span>
           <ol>
-          <li><a href="#trin-1"><span>01</span>Jeg forstår virksomheden</a></li>
-          <li><a href="#trin-2"><span>02</span>Jeg finder mulighederne</a></li>
-          <li><a href="#trin-3"><span>03</span>Jeg sammensætter løsningen</a></li>
-          <li><a href="#trin-4"><span>04</span>Jeg udvikler og implementerer</a></li>
-          <li><a href="#trin-5"><span>05</span>Jeg forbedrer løbende</a></li>
+          <li><a href="#trin-1"><span>01</span>Vi forstår virksomheden</a></li>
+          <li><a href="#trin-2"><span>02</span>Vi finder mulighederne</a></li>
+          <li><a href="#trin-3"><span>03</span>Vi sammensætter løsningen</a></li>
+          <li><a href="#trin-4"><span>04</span>Vi udvikler og implementerer</a></li>
+          <li><a href="#trin-5"><span>05</span>Vi forbedrer løbende</a></li>
           </ol>
         </nav>
       </div>
@@ -388,8 +397,8 @@ body .socials a:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1p
         <article class="step" id="trin-1">
           <div class="step-nr serif">01</div>
           <div>
-            <h3>Jeg forstår virksomheden</h3>
-            <p>Jeg starter med at se på, hvordan I fungerer digitalt i dag – fra den første søgning på Google til den kunde, der kommer igen.</p>
+            <h3>Vi forstår virksomheden</h3>
+            <p>Vi starter med at se på, hvordan I fungerer digitalt i dag – fra den første søgning på Google til den kunde, der kommer igen.</p>
             <ul class="chips">
               <li>Hjemmeside og synlighed</li>
               <li>Hvordan nye kunder finder jer</li>
@@ -404,8 +413,8 @@ body .socials a:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1p
         <article class="step" id="trin-2">
           <div class="step-nr serif">02</div>
           <div>
-            <h3>Jeg finder mulighederne</h3>
-            <p>Ud fra analysen peger jeg på de steder, hvor en konkret digital løsning kan gøre en målbar forskel.</p>
+            <h3>Vi finder mulighederne</h3>
+            <p>Ud fra analysen peger vi på de steder, hvor en konkret digital løsning kan gøre en målbar forskel.</p>
             <ul class="chips">
               <li>Besøgende, der ikke bliver kunder</li>
               <li>Svag synlighed på Google og i AI-søgning</li>
@@ -420,8 +429,8 @@ body .socials a:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1p
         <article class="step" id="trin-3">
           <div class="step-nr serif">03</div>
           <div>
-            <h3>Jeg sammensætter den rigtige løsning</h3>
-            <p>Først når udfordringerne er klare, anbefaler jeg de funktioner, der passer til jeres behov – en hjemmeside, AI, automatisering, integrationer eller en kombination.</p>
+            <h3>Vi sammensætter den rigtige løsning</h3>
+            <p>Først når udfordringerne er klare, anbefaler vi de funktioner, der passer til jeres behov – en hjemmeside, AI, automatisering, integrationer eller en kombination.</p>
             <a class="step-link" href="#loesninger">Se eksempler på løsninger
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
             </a>
@@ -430,15 +439,15 @@ body .socials a:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1p
         <article class="step" id="trin-4">
           <div class="step-nr serif">04</div>
           <div>
-            <h3>Jeg udvikler og implementerer</h3>
-            <p>Jeg bygger løsningerne, så de er brugervenlige, driftssikre og passer ind i jeres hverdag. Hvor det giver mening, bygger jeg videre på de systemer, I allerede har – I skal fx ikke nødvendigvis skifte bookingsystem for at få bedre kundeopfølgning.</p>
+            <h3>Vi udvikler og implementerer</h3>
+            <p>Vi bygger løsningerne, så de er brugervenlige, driftssikre og passer ind i jeres hverdag. Hvor det giver mening, bygger vi videre på de systemer, I allerede har – I skal fx ikke nødvendigvis skifte bookingsystem for at få bedre kundeopfølgning.</p>
           </div>
         </article>
         <article class="step" id="trin-5">
           <div class="step-nr serif">05</div>
           <div>
-            <h3>Jeg forbedrer løbende</h3>
-            <p>Efter lanceringen kan jeg følge effekten og finde de næste forbedringer. Målet er ikke bare en ny funktion, men en reel forskel i virksomheden.</p>
+            <h3>Vi forbedrer løbende</h3>
+            <p>Efter lanceringen kan vi følge effekten og finde de næste forbedringer. Målet er ikke bare en ny funktion, men en reel forskel i virksomheden.</p>
             <ul class="chips">
               <li>Flere henvendelser</li>
               <li>Bedre konvertering</li>
@@ -457,7 +466,7 @@ body .socials a:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1p
     <div class="wrap">
       <div class="sec-head rv">
         <h2 class="serif" id="loesninger-titel">En værktøjskasse – ikke en pakke</h2>
-        <p>Jeg kombinerer det, der giver mening for jer. Listen er ikke udtømmende: Når der er et konkret behov, udvikler jeg også skræddersyede løsninger.</p>
+        <p>Vi kombinerer det, der giver mening for jer. Listen er ikke udtømmende: Når der er et konkret behov, udvikler vi også skræddersyede løsninger.</p>
       </div>
       <div class="tools">
         <article class="tool rv">
@@ -498,17 +507,17 @@ body .socials a:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1p
         <article class="tool rv" style="--d:180">
           <div class="tool-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/></svg></div>
           <h3>Integrationer</h3>
-          <p>Jeg undersøger, hvordan nye funktioner kan forbindes med jeres booking-, kunde- og administrationssystemer.</p>
+          <p>Vi undersøger, hvordan nye funktioner kan forbindes med jeres booking-, kunde- og administrationssystemer.</p>
         </article>
       </div>
-      <p class="tools-note rv">Hvilke integrationer der er mulige, afhænger af de systemer, I bruger i dag, og hvad de giver teknisk adgang til. Det afklarer jeg i analysen, før jeg lover noget.</p>
+      <p class="tools-note rv">Hvilke integrationer der er mulige, afhænger af de systemer, I bruger i dag, og hvad de giver teknisk adgang til. Det afklarer vi i analysen, før vi lover noget.</p>
     </div>
   </section>
 
   <!-- Afslutning -->
   <section class="close" aria-labelledby="close-titel">
     <div class="wrap">
-      <blockquote class="serif rv" id="close-titel">Jeg undersøger din virksomhed, finder de steder, hvor I mister <em class="grad">kunder, tid eller muligheder</em> – og bygger løsningerne, der lukker hullerne.</blockquote>
+      <blockquote class="serif rv" id="close-titel">Vi undersøger din virksomhed, finder de steder, hvor I mister <em class="grad">kunder, tid eller muligheder</em> – og bygger løsningerne, der lukker hullerne.</blockquote>
       <p class="rv">Det starter med en uforpligtende samtale om, hvordan jeres virksomhed fungerer i dag.</p>
       <div class="rv">
         <a class="btn liquid-glass" href="/kontakt">Book en samtale
@@ -583,7 +592,7 @@ body .socials a:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1p
   <div class="vm-body">
     <nav aria-label="Hovedmenu"><ol class="vm-list"><li style="--i:0"><div class="vm-row"><a class="vm-link" href="/">Forside</a></div></li><li style="--i:1"><div class="vm-row"><a class="vm-link" href="/ydelser">Ydelser</a><button class="vm-toggle" type="button" aria-expanded="false" aria-controls="vm-sub-ydelser" aria-label="Vis undersider til Ydelser"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="vm-sub" id="vm-sub-ydelser"><ul><li><a href="/ydelser/hjemmesider">Hjemmesider</a></li><li><a href="/ydelser/ai-automatisering">AI & automatisering</a></li><li><a href="/ydelser/seo-aeo-geo">SEO, AEO & GEO</a></li><li><a href="/ydelser/integrationer">Digitale integrationer</a></li></ul></div></li><li style="--i:2"><div class="vm-row"><a class="vm-link" href="/loesninger">Løsninger</a><button class="vm-toggle" type="button" aria-expanded="false" aria-controls="vm-sub-loesninger" aria-label="Vis undersider til Løsninger"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="vm-sub" id="vm-sub-loesninger"><ul><li><a href="/loesninger/ai-chatbot">AI-chatbot</a></li><li><a href="/loesninger/automatisk-genbooking">Automatisk genbooking</a></li><li><a href="/loesninger/bookingpaamindelser">Bookingpåmindelser</a></li><li><a href="/loesninger/kundeopfoelgning">Kundeopfølgning</a></li></ul></div></li><li style="--i:3"><div class="vm-row"><a class="vm-link" href="/metode" aria-current="page">Metode</a></div></li><li style="--i:4"><div class="vm-row"><a class="vm-link" href="/om-vanta">Om Vanta</a></div></li><li style="--i:5"><div class="vm-row"><a class="vm-link" href="/faq">FAQ</a></div></li><li style="--i:6"><div class="vm-row"><a class="vm-link" href="/indsigter">Indsigter</a></div></li><li style="--i:7"><div class="vm-row"><a class="vm-link" href="/kontakt">Kontakt</a></div></li></ol></nav>
     <div class="vm-aside">
-      <p>Har du en idé eller et problem, der skal løses? Skriv direkte til mig – jeg svarer inden for 24 timer.</p>
+      <p>Har du en idé eller et problem, der skal løses? Skriv direkte til os, så svarer vi inden for 24 timer.</p>
       <a class="mail" href="mailto:kontakt@vantastudio.dk">kontakt@vantastudio.dk</a>
       <a class="glass-btn" href="/kontakt" style="justify-self:start">Book en samtale <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
     </div>
@@ -591,5 +600,43 @@ body .socials a:hover{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1p
 </div>
 <!-- /vm:menu -->
 <script src="/assets/menu.js" defer></script>
+<script>
+// Kriterierne folder sig ud som dropdown på hvert objekt: hover over selve objektet åbner, klik/tryk låser, Esc eller klik udenfor lukker
+(function () {
+  var zones = document.querySelectorAll("#crit-model .crit-zone");
+  var pinned = [], over = [], shown = [], timer = [];
+  function apply(i) {
+    var open = !!(pinned[i] || over[i]);
+    if (open === !!shown[i]) return;
+    shown[i] = open;
+    zones[i].classList.toggle("open", open);
+    zones[i].querySelector(".crit-btn").setAttribute("aria-expanded", open ? "true" : "false");
+    document.dispatchEvent(new CustomEvent("crit-toggle", { detail: { i: i, open: open } }));
+  }
+  function hover(i, on) {
+    clearTimeout(timer[i]);
+    if (on) { over[i] = true; apply(i); }
+    else timer[i] = setTimeout(function () { over[i] = false; apply(i); }, 40);
+  }
+  var model = document.getElementById("crit-model");
+  window.critHover = hover; // 3D-modellen melder præcist, hvilket objekt musen er over
+  function closeAll() { zones.forEach(function (z, i) { pinned[i] = false; over[i] = false; apply(i); }); }
+  zones.forEach(function (z, i) {
+    var btn = z.querySelector(".crit-btn");
+    btn.addEventListener("pointerenter", function (e) { if (e.pointerType !== "touch" && !model.classList.contains("ready")) hover(i, true); });
+    btn.addEventListener("pointerleave", function (e) { if (e.pointerType !== "touch" && !model.classList.contains("ready")) hover(i, false); });
+    z.querySelector(".crit-btn").addEventListener("click", function () {
+      var wasPinned = pinned[i];
+      zones.forEach(function (o, j) { if (j !== i) { pinned[j] = false; over[j] = false; apply(j); } });
+      pinned[i] = !wasPinned; if (wasPinned) over[i] = false;
+      apply(i);
+    });
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAll(); });
+  document.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest("#crit-model .crit-zone")) closeAll(); });
+})();
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module" src="/assets/metode/kriterier-3d.js"></script>
 </body>
 </html>
