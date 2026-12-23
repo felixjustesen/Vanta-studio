@@ -27,6 +27,7 @@
 <link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/menu.css">
 <link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/ydelser-3d/ydelser.css">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -144,6 +145,10 @@
 </script>
   <link rel="stylesheet" href="/assets/heatmap-consent.css">
 <script defer src="/assets/heatmap-consent.js"></script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}
+</script>
+<script type="module" src="/assets/ydelser-3d/ydelser.js"></script>
 </head>
 <body class="sp">
 <div class="sp-glow" aria-hidden="true"></div>
@@ -159,7 +164,38 @@
   <p class="lead">Hjemmesider, AI, automatisering, synlighed og integrationer. Hver ydelse kan stå alene, men værdien opstår ofte, når de spiller sammen.</p>
   <div class="actions"><a class="glass-btn" href="/kontakt">Book en samtale <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></div>
 </div></section>
-<section class="sec"><div class="wrap"><h2 class="sr-only">Vores fire kerneydelser</h2><div class="cards c4"><a class="card rv" href="/ydelser/hjemmesider"><span class="nr">01</span><h3>Hjemmesider</h3><p>Skræddersyede, moderne hjemmesider med fokus på design, brugeroplevelse, performance og konvertering.</p><span class="more">Læs mere <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a><a class="card rv" href="/ydelser/ai-automatisering"><span class="nr">02</span><h3>AI & automatisering</h3><p>Løsninger, der automatiserer gentagne opgaver, forbedrer kundekommunikationen og letter den daglige drift.</p><span class="more">Læs mere <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a><a class="card rv" href="/ydelser/seo-aeo-geo"><span class="nr">03</span><h3>SEO, AEO & GEO</h3><p>Synlighed i Google – og i de AI-tjenester, flere og flere bruger til at finde svar og leverandører.</p><span class="more">Læs mere <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a><a class="card rv" href="/ydelser/integrationer"><span class="nr">04</span><h3>Digitale integrationer</h3><p>Nye funktioner koblet sammen med de systemer, din virksomhed allerede bruger – hvor det teknisk er muligt.</p><span class="more">Læs mere <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></div></div></section><section class="sec"><div class="wrap"><div class="prose rv">
+<section class="sec vy" aria-labelledby="vy-heading" data-vanta-ydelser>
+  <div class="wrap vy-layout">
+    <h2 class="sr-only" id="vy-heading">Vores fire kerneydelser</h2>
+    <div class="vy-art" aria-hidden="true">
+      <div class="vy-scene">
+        <img src="/assets/ydelser-3d/hjemmesider.webp" alt="" width="900" height="900" loading="lazy">
+      </div>
+    </div>
+    <div class="vy-list">
+      <a class="vy-row is-active" href="/ydelser/hjemmesider" data-shape="hjemmesider">
+        <h3 class="serif">Hjemmesider</h3>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+        <div class="vy-detail"><p>Skræddersyede, moderne hjemmesider med fokus på design, brugeroplevelse, performance og konvertering.</p></div>
+      </a>
+      <a class="vy-row" href="/ydelser/ai-automatisering" data-shape="ai-automatisering">
+        <h3 class="serif">AI &amp; automatisering</h3>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+        <div class="vy-detail"><p>Løsninger, der automatiserer gentagne opgaver, forbedrer kundekommunikationen og letter den daglige drift.</p></div>
+      </a>
+      <a class="vy-row" href="/ydelser/seo-aeo-geo" data-shape="seo-aeo-geo">
+        <h3 class="serif">SEO, AEO &amp; GEO</h3>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+        <div class="vy-detail"><p>Synlighed i Google og i de AI-tjenester, flere og flere bruger til at finde svar og leverandører.</p></div>
+      </a>
+      <a class="vy-row" href="/ydelser/integrationer" data-shape="integrationer">
+        <h3 class="serif">Digitale integrationer</h3>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+        <div class="vy-detail"><p>Nye funktioner koblet sammen med de systemer, din virksomhed allerede bruger, hvor det teknisk er muligt.</p></div>
+      </a>
+    </div>
+  </div>
+</section><section class="sec"><div class="wrap"><div class="prose rv">
 <h2 class="serif">Kombineret efter behov – ikke solgt i pakker</h2>
 <p>En virksomhed har brug for en ny hjemmeside. En anden har en fin hjemmeside, men mister kunder, fordi ingen følger op efter første besøg. En tredje bruger for mange timer på at svare på de samme spørgsmål.</p>
 <p>Derfor starter vi altid med at forstå, hvordan din virksomhed fungerer i dag. Først derefter anbefaler vi de ydelser – eller den kombination af dem – der giver mest mening. Læs mere om <a href="/metode">vores metode</a>, eller se de <a href="/loesninger">konkrete løsninger</a>, vi kan bygge.</p></div></div></section><section class="ending" aria-labelledby="end-t"><div class="wrap rv">
