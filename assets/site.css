@@ -53,6 +53,23 @@
 .txt-link{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--cyan);text-decoration:none}
 .txt-link:hover{text-decoration:underline}
 
+/* Dropdown med koncepter (ydelser/hjemmesider) */
+.kon{position:relative;z-index:5}
+.kon summary{cursor:pointer;list-style:none}
+.kon summary::-webkit-details-marker{display:none}
+.kon[open] summary svg,.kon[open] summary:hover svg{transform:rotate(180deg)}
+.kon:not([open]) summary:hover svg{transform:translateY(2px)}
+.kon-panel{position:absolute;top:calc(100% + 12px);left:0;width:min(400px,calc(100vw - 2*var(--px)));padding:12px;border-radius:20px;background:#0b0b0b;box-shadow:inset 0 0 0 1px var(--line),0 24px 60px rgba(0,0,0,.6)}
+.kon[open] .kon-panel{animation:kon-ind .25s var(--ease)}
+@keyframes kon-ind{from{opacity:0;transform:translateY(-6px)}}
+.kon-panel ul{margin:0;padding:0;list-style:none;display:grid}
+.kon-panel a{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:11px 14px;border-radius:10px;font-size:16px;color:#fff;text-decoration:none;transition:background-color .2s}
+.kon-panel a:hover,.kon-panel a:focus-visible{background:rgba(255,255,255,.08)}
+.kon-panel a:focus-visible{outline-offset:-1px}
+.kon-type{font-size:14px;color:var(--mist-60)}
+.kon-panel p{margin:8px 14px 4px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--mist-60)}
+@media (prefers-reduced-motion:reduce){.kon[open] .kon-panel{animation:none}}
+
 /* Sektioner */
 .sec{padding:clamp(56px,8vw,112px) 0;border-top:1px solid var(--line)}
 .sec-head{max-width:760px;margin-bottom:clamp(32px,4vw,56px)}

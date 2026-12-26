@@ -208,7 +208,18 @@
   <nav aria-label="Brødkrummer"><ol class="crumbs"><li><a href="/">Forside</a></li><li><a href="/ydelser">Ydelser</a></li><li aria-current="page">Hjemmesider</li></ol></nav>
   <h1 class="serif">Hjemmesider, der <span class="grad">arbejder for din virksomhed.</span></h1>
   <p class="lead">En hjemmeside skal gøre mere end at se godt ud. Vi udvikler skræddersyede hjemmesider, der præsenterer din virksomhed professionelt og gør det nemmere for besøgende at blive kunder.</p>
-  <div class="actions"><a class="glass-btn" href="/kontakt">Book en samtale <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></div>
+  <div class="actions"><details class="kon">
+    <summary class="glass-btn">Se koncepter <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <div class="kon-panel">
+      <ul>
+        <li><a href="/koncepter/08-skarp" target="_blank" rel="noopener"><span>Skarp</span><span class="kon-type">Frisør</span><span class="sr-only"> (åbner i ny fane)</span></a></li>
+        <li><a href="https://moerkholt-ure.vercel.app/" target="_blank" rel="noopener"><span>Mørkholt</span><span class="kon-type">Ure</span><span class="sr-only"> (åbner i ny fane)</span></a></li>
+        <li><a href="/koncepter/hotel-alto" target="_blank" rel="noopener"><span>Hotel Alto</span><span class="kon-type">Hotel</span><span class="sr-only"> (åbner i ny fane)</span></a></li>
+        <li><a href="/koncepter/melo" target="_blank" rel="noopener"><span>Melo</span><span class="kon-type">Kosttilskud</span><span class="sr-only"> (åbner i ny fane)</span></a></li>
+      </ul>
+      <p>Designkoncepter fra Vanta Studio, ikke kundesider.</p>
+    </div>
+  </details></div>
 </div></section>
 <section class="sec"><div class="wrap"><div class="prose rv">
 <h2 class="serif">Hvad får du med en hjemmeside fra Vanta Studio?</h2>
@@ -270,5 +281,19 @@
   </div>
 </div>
 <script src="/assets/menu.js" defer></script>
+<script>
+// Koncept-dropdown: Esc, klik udenfor eller fokus videre lukker
+(function () {
+  var kon = document.querySelector(".kon");
+  if (!kon) return;
+  document.addEventListener("click", function (e) { if (!kon.contains(e.target)) kon.open = false; });
+  kon.addEventListener("focusout", function (e) { if (e.relatedTarget && !kon.contains(e.relatedTarget)) kon.open = false; });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || !kon.open) return;
+    if (kon.contains(document.activeElement)) kon.querySelector("summary").focus();
+    kon.open = false;
+  });
+})();
+</script>
 </body>
 </html>
