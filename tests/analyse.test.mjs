@@ -235,11 +235,11 @@ test('booking og chatbot bliver kun nævnt, når vi anbefaler det', async () => 
   const tekst = (omraade, t, vurdering = 'kan_forbedres') => kontroller({ ...data, analyse: { ...structuredClone(GODT_SVAR), omraader: GODT_SVAR.omraader.map((o) => (o.omraade === omraade ? { ...o, vurdering, tekst: t } : o)) } }).analyse.omraader.find((o) => o.omraade === omraade)?.tekst;
   const auto = (t, v) => tekst('automatisering', t, v);
   // Den sætning, Felix faldt over, og andre af samme slags
-  for (const t of ['Kurser ligger som varer i butikken, så et særskilt bookingsystem er næppe nødvendigt.', 'Vi ser ikke behov for mere automatisering lige nu.', 'Vi ser ikke et behov for at tilføje chat.', 'Vi fandt ingen booking, men den er heller ikke nødvendig, når kurser kan købes i kurven.', 'Kunderne har ikke brug for en chatbot.', 'Vi fandt ingen online booking.']) assert.equal(auto(t), undefined, t);
+  for (const t of ['Kurser ligger som varer i butikken, så et særskilt bookingsystem er næppe nødvendigt.', 'Vi ser ikke behov for mere automatisering lige nu.', 'Vi ser ikke et behov for at tilføje chat.', 'Vi fandt ingen booking, men den er heller ikke nødvendig, når kurser kan købes i kurven.', 'Kunderne har ikke brug for en chatbot.', 'Du behøver hverken booking eller chat, når opgaven først skal ses.', 'Hverken online booking eller chat er nødvendigt her.', 'En chatbot giver næppe mening hos dig.', 'Vi fandt ingen online booking.']) assert.equal(auto(t), undefined, t);
   assert.equal(auto('Kunderne kan selv booke tid online, og det sparer dig for opkald.', 'godt'), undefined);
   const besked = 'En besked om nye kursusdatoer kan spare dig for at skrive til kunderne én ad gangen.';
   assert.equal(auto(`Et særskilt bookingsystem er næppe nødvendigt. ${besked}`), besked);
-  for (const t of ['En kalender kan vise ledige tider, så kunden ikke har brug for at ringe.', 'Med online booking vil det ikke være nødvendigt at aftale tider på mail.']) assert.equal(auto(t), t);
+  for (const t of ['En kalender kan vise ledige tider, så kunden ikke har brug for at ringe.', 'Med online booking vil det ikke være nødvendigt at aftale tider på mail.', 'En chatbot kan svare på det faste, så du ikke behøver tage telefonen hver gang.', 'Med en kalender kan kunden vælge tid, og så behøver du ikke skrive frem og tilbage.']) assert.equal(auto(t), t);
   assert.equal(tekst('hjemmeside', 'Telefonnummeret står øverst. En chatbot er ikke relevant her.'), 'Telefonnummeret står øverst.');
 });
 

@@ -15,7 +15,7 @@ const MAX_TEGN = 600;
 const TJENESTER = new Set(["booking.com", "hotels.com", "expedia.com", "tripadvisor.com", "tripadvisor.dk", "trustpilot.com", "trustpilot.dk", "facebook.com", "instagram.com", "google.com", "google.dk", "sundhed.dk"]);
 // Booking, chatbot og anden automatisering er kun med, når vi anbefaler det. At noget ikke er nødvendigt, skal kunden ikke læse om
 const AUTOMATIK = /booking|chat|automati|påmind|crm/i;
-const FRAVALG = /vi ser (?:ikke|intet|ingen)\s|ingen grund til|(?:ikke|næppe|ingen|intet)\s(?:\S+\s){0,3}?(?:nødvendig\S*|behov|relevant\S*|brug)(?=\s|[.,]|$)(?!\s(?:for\s)?at\s)/i;
+const FRAVALG = /vi ser (?:ikke|intet|ingen)\s|ingen grund til|giver (?:ikke|næppe) mening|undvære|behøver\s(?:\S+\s){0,2}?(?:ikke|hverken|næppe|ingen)\s(?:(?:en|et|mere|særskilt|eget|egen|online|anden|nyt?)\s){0,3}(?:booking|chat|automati|påmind|crm|kalender)|(?:ikke|næppe|ingen|intet|hverken)\s(?:\S+\s){0,4}?(?:nødvendig\S*|behov|relevant\S*|brug)(?=\s|[.,]|$)(?!\s(?:for\s)?at\s)/i;
 const ANBEFALING = /(?<!\p{L})(?:kan|kunne|vil|ville)(?!\p{L})/u;
 const saetninger = (tekst) => tekst.split(/(?<=[.?])\s+(?=\p{Lu})/u);
 
