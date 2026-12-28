@@ -1,5 +1,5 @@
 // Mailene. Indholdet skrives som en liste af blokke, så HTML- og tekstudgaven altid siger det samme.
-import { OMRAADER } from "./fakta.js";
+import { LOESNINGER, OMRAADER } from "./fakta.js";
 import { datoTekst, klokken } from "./tid.js";
 
 export const INTERN = "kontakt@vantastudio.dk";
@@ -9,8 +9,9 @@ const HJAELP = {
   soegning: { navn: "SEO", url: `${SITE}/ydelser/seo-aeo-geo`, tekst: "Vi retter teknikken og skriver de titler, beskrivelser og sider, der mangler." },
   ai: { navn: "SEO", url: `${SITE}/ydelser/seo-aeo-geo`, tekst: "Vi retter teknikken og skriver de titler, beskrivelser og sider, der mangler." },
   hjemmeside: { navn: "Hjemmesider", url: `${SITE}/ydelser/hjemmesider`, tekst: "Vi bygger skræddersyede hjemmesider, hvor det er nemt for kunden at tage kontakt." },
-  automatisering: { navn: "AI og automatisering", url: `${SITE}/ydelser/ai-automatisering`, tekst: "Vi kan bygge chatbot, påmindelser og opfølgning, der passer til din måde at arbejde på." },
 };
+const forslag = (o) => o.omraade === "automatisering" && LOESNINGER[o.loesning];
+const hjaelpTil = (o) => (forslag(o) ? { navn: forslag(o).navn, url: SITE + forslag(o).sti, tekst: "Vi bygger løsningen, så den passer til din måde at arbejde på." } : HJAELP[o.omraade]);
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -56,7 +57,7 @@ function kundeblokke({ analyse, fakta, laest, nu }) {
   const maalt = new Map(fakta.map((f) => [f.id, f.tekst]));
   const n = laest.sider.length;
   const { vigtigst, forside, omraader, soegninger, styrker } = analyse;
-  const hjaelp = [...new Map(omraader.filter((o) => o.vurdering !== "godt").map((o) => [HJAELP[o.omraade].navn, HJAELP[o.omraade]])).values()];
+  const hjaelp = [...new Map(omraader.filter((o) => o.vurdering !== "godt").map((o) => [hjaelpTil(o).navn, hjaelpTil(o)])).values()];
   return [
     { type: "h1", t: `Din analyse af ${laest.domaene}` },
     { type: "p", t: "Hej" },
@@ -74,7 +75,7 @@ function kundeblokke({ analyse, fakta, laest, nu }) {
       forside.beskrivelse && { type: "par", navn: "Beskrivelse", vaerdi: forside.beskrivelse },
     ] : []),
     { type: "h2", t: "Overblik" },
-    ...omraader.map((o) => ({ type: "par", navn: OMRAADER[o.omraade], vaerdi: VURDERING[o.vurdering], tekst: o.tekst })),
+    ...omraader.map((o) => ({ type: "par", navn: OMRAADER[o.omraade], vaerdi: forslag(o) ? `Vi foreslår ${forslag(o).forslag}` : VURDERING[o.vurdering], tekst: o.tekst })),
     ...(soegninger.nu.length || soegninger.forslag.length ? [
       { type: "h2", t: "Søgeord" },
       soegninger.nu.length && { type: "par", navn: "Det går siden efter i dag", vaerdi: soegninger.nu.join(", ") },
@@ -107,7 +108,7 @@ const leadblokke = (lead, frist) => [
   { type: "par", navn: "Bestilt", vaerdi: `${datoTekst(lead.bestilt)} kl. ${klokken(lead.bestilt)}. Kunden er lovet svar senest kl. ${klokken(frist)}.` },
 ];
 
-export function godkendelsesmail({ test, lead, frist, sendes, links, hastighed, dollar, fjernet, ...data }) {
+export function godkendelsesmail({ test, lead, frist, sendes, links, hastighed, dollar, fjernet, rettet, ...data }) {
   const domaene = data.laest.domaene;
   return saml({
     emne: `${test ? "[TEST] " : ""}Analyse af ${domaene}, sendes kl. ${klokken(sendes)}`,
@@ -120,6 +121,8 @@ export function godkendelsesmail({ test, lead, frist, sendes, links, hastighed, 
       ...leadblokke(lead, frist),
       { type: "par", navn: "AI-forbrug", vaerdi: `cirka ${dollar.toFixed(2).replace(".", ",")} dollar` },
       !hastighed.maalt && { type: "par", navn: "Bemærk", vaerdi: hastighed.grund },
+      !rettet && { type: "par", navn: "Bemærk", vaerdi: "Korrekturlæsningen kørte ikke, så se efter slåfejl." },
+      rettet?.length && { type: "par", navn: "Rettede slåfejl", vaerdi: rettet.map((r) => `${r.forkert} til ${r.rigtigt}`).join(", ") },
       fjernet.length && { type: "p", t: "Kontrollen fjernede dette, fordi det ikke kunne bekræftes:" },
       fjernet.length && { type: "punkter", punkter: fjernet.map((f) => ({ fed: f.hvad, t: `"${f.tekst}" Grund: ${f.grund}.` })) },
       { type: "skel", t: "Sådan ser mailen til kunden ud" },

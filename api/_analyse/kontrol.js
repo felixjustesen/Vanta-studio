@@ -1,6 +1,6 @@
 // Efterprøver Claudes svar, før det bliver sendt. Det, der ikke kan føres tilbage
 // til en måling eller sidens egen tekst, bliver fjernet og vist til Vanta Studio.
-import { OMRAADER } from "./fakta.js";
+import { LOESNINGER, OMRAADER } from "./fakta.js";
 import { udenWww } from "./domaene.js";
 import { priserI } from "./side.js";
 
@@ -15,8 +15,7 @@ const MAX_TEGN = 600;
 const TJENESTER = new Set(["booking.com", "hotels.com", "expedia.com", "tripadvisor.com", "tripadvisor.dk", "trustpilot.com", "trustpilot.dk", "facebook.com", "instagram.com", "google.com", "google.dk", "sundhed.dk"]);
 // Booking, chatbot og anden automatisering er kun med, når vi anbefaler det. At noget ikke er nødvendigt, skal kunden ikke læse om
 const AUTOMATIK = /booking|chat|automati|påmind|crm/i;
-const FRAVALG = /vi ser (?:ikke|intet|ingen)\s|ingen grund til|giver (?:ikke|næppe) mening|undvære|behøver\s(?:\S+\s){0,2}?(?:ikke|hverken|næppe|ingen)\s(?:(?:en|et|mere|særskilt|eget|egen|online|anden|nyt?)\s){0,3}(?:booking|chat|automati|påmind|crm|kalender)|(?:ikke|næppe|ingen|intet|hverken)\s(?:\S+\s){0,4}?(?:nødvendig\S*|behov|relevant\S*|brug)(?=\s|[.,]|$)(?!\s(?:for\s)?at\s)/i;
-const ANBEFALING = /(?<!\p{L})(?:kan|kunne|vil|ville)(?!\p{L})/u;
+const FRAVALG = /vi ser (?:ikke|intet|ingen)\s|ingen grund til|giver (?:ikke|næppe) mening|undvære|behøver\s(?:\S+\s){0,2}?(?:ikke|hverken|næppe|ingen)\s(?:(?:en|et|mere|særskilt|eget|egen|online|anden|nyt?)\s){0,3}(?:booking|chat|automati|påmind|crm|kalender)|(?:ikke|næppe|ingen|intet|hverken)\s(?:\S+\s){0,5}?(?:nødvendig\S*|behov|relevant\S*|brug)(?=\s|[.,]|$)(?!\s(?:for\s)?at\s)/i;
 const saetninger = (tekst) => tekst.split(/(?<=[.?])\s+(?=\p{Lu})/u);
 
 /** Værtsnavnet i en adresse, eller hele teksten, hvis det er en mailadresse */
@@ -122,24 +121,34 @@ export function kontroller({ analyse, fakta, laest, nu }) {
   }).filter(Boolean)
     .map((p) => ({ ...p, overskrift: p.overskrift.replace(/\.$/, "") }));
 
-  const omraader = Object.keys(OMRAADER).map((navn) => {
+  const omraader = Object.keys(OMRAADER).filter((navn) => navn !== "automatisering").map((navn) => {
     const punkt = analyse.omraader.find((o) => o.omraade === navn);
-    const automatik = navn === "automatisering";
-    if (!punkt || (automatik && punkt.vurdering === "godt")) return null;
+    if (!punkt) return null;
     // Er der noget galt med den ene sætning, må den anden gerne blive
     const ids = kendte(punkt.fakta);
     const gode = saetninger(rens(punkt.tekst)).filter((s) => {
-      if (FRAVALG.test(s) && (automatik || AUTOMATIK.test(s))) return false;
+      if (FRAVALG.test(s) && AUTOMATIK.test(s)) return false;
       const grund = ids.length ? fejlI(s, ids) : null;
       if (grund) drop(`Overblik, ${OMRAADER[navn]}`, s, grund);
       return !grund;
     });
-    if (!gode.length || (automatik && !ANBEFALING.test(gode.join(" ")))) return null;
+    if (!gode.length) return null;
     const ok = medMaaling(`Overblik, ${OMRAADER[navn]}`, { ...punkt, tekst: gode.join(" ") }, ["tekst"]);
     // Et område med et målt problem kan ikke være i orden
     if (ok && ok.vurdering === "godt" && fakta.some((f) => f.omraade === navn && f.status === "problem")) ok.vurdering = "kan_forbedres";
     return ok;
   }).filter(Boolean);
+
+  // Automatisering er en anbefaling af noget, Vanta Studio bygger. Ellers står der ikke noget om det i mailen
+  const { loesning, tekst: anbefaling } = analyse.automatisering;
+  if (Object.hasOwn(LOESNINGER, loesning)) {
+    const tekst = saetninger(rens(anbefaling)).filter((s) => {
+      const fejl = FRAVALG.test(s) ? null : fejlI(s);
+      if (fejl) drop("Automatisering", s, fejl);
+      return !fejl && !FRAVALG.test(s);
+    }).join(" ");
+    if (tekst) omraader.push({ omraade: "automatisering", vurdering: "forslag", loesning, tekst });
+  }
 
   const styrker = analyse.styrker.slice(0, 3).map((p) => medMaaling("Styrke", p, ["tekst"], findCitat(p.citat, laest.sider))).filter(Boolean);
 

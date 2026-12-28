@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaStandardSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/beta/standard-schema";
 import { z } from "zod";
-import { OMRAADER } from "./fakta.js";
+import { LOESNINGER, OMRAADER } from "./fakta.js";
 import { datoTekst } from "./tid.js";
 
 export const MODEL = "claude-opus-5-6";
@@ -30,11 +30,15 @@ export const Analyse = z.object({
     beskrivelse: z.string().describe("Forslag til ny beskrivelse til forsiden, højst 150 tegn, kun med oplysninger fra siden"),
   }).describe("Tomme felter, hvis den nuværende titel eller beskrivelse allerede er god"),
   omraader: z.array(z.object({
-    omraade: z.enum(Object.keys(OMRAADER)),
+    omraade: z.enum(Object.keys(OMRAADER).filter((navn) => navn !== "automatisering")),
     vurdering: z.enum(["godt", "kan_forbedres", "mangler"]),
     tekst: z.string().describe("1 til 2 sætninger med det vigtigste på området"),
     fakta,
-  })).describe("Ét punkt for hvert område. Automatisering er kun med, når du anbefaler noget konkret"),
+  })).describe("Præcis ét punkt for hvert af de tre områder"),
+  automatisering: z.object({
+    loesning: z.enum([...Object.keys(LOESNINGER), "ingen"]).describe("Den ene løsning, du anbefaler, eller ingen"),
+    tekst: z.string().describe("1 til 2 sætninger om, hvilken opgave løsningen ville fjerne hos netop den virksomhed. Tom, når løsningen er ingen"),
+  }),
   soegninger: z.object({
     nu: z.array(z.string()).describe("2 til 5 emner, som sidens titler og overskrifter tydeligt går efter i dag"),
     forslag: z.array(z.object({
@@ -64,7 +68,7 @@ Sådan vælger du
 - Find ikke på problemer for at fylde listen. Er siden god, så sig det, og giv færre råd.
 - Læs hele teksten fra en side, før du skriver, at den mangler noget. Svarer siden allerede på det, så foreslå det ikke. Er teksten afkortet, så skriv ikke, at noget mangler på den side.
 - Skriv "vi fandt ikke", når noget ikke er fundet. Det kan være der alligevel.
-- Nævn kun booking, chatbot og anden automatisering, når du anbefaler det, og sig så, hvilken opgave det ville fjerne. Du kan anbefale det, Vanta Studio bygger: online booking, chatbot, påmindelser om aftaler, genbooking, opfølgning på kunder, sortering af mails med svarudkast, kundesystem (CRM) og integrationer mellem systemer. Skriv aldrig, at noget af det ikke er nødvendigt, eller at du ikke ser et behov. Har du intet at anbefale, så udelad området automatisering helt.
+- Feltet automatisering er en anbefaling og ikke en vurdering. Vælg den ene løsning, der ville fjerne mest arbejde hos netop den virksomhed, og skriv, hvilken opgave det er. Vælg ingen, hvis virksomheden allerede har den, eller hvis ingen af dem passer godt. Andre steder må du kun nævne booking, chatbot og automatisering som et råd eller som en styrke, siden allerede har. Skriv aldrig, at noget af det ikke er nødvendigt.
 - Lov aldrig placeringer, flere besøg, flere kunder eller omtale i AI-svar.
 
 Søgninger
@@ -117,18 +121,19 @@ function forklar(fejl) {
   return fejl;
 }
 
-export async function skrivAnalyse({ laest, fakta: maalinger, nu, klient, timeoutMs = 170_000 }) {
+/** Ét kald til Claude, som svarer i et fast format. */
+export async function spoerg({ klient, system, indhold, format, effort, maxTokens, timeoutMs }) {
   let svar;
   try {
     svar = await klient.beta.messages.stream({
       model: MODEL,
-      max_tokens: 16_000,
+      max_tokens: maxTokens,
       // Afviser modellen opgaven ved en fejl, prøver API'et selv med en anden Claude-model
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: VEJLEDNING,
-      messages: [{ role: "user", content: lavOpgave({ laest, fakta: maalinger, nu }) }],
-      output_config: { effort: "medium", format: betaStandardSchemaOutputFormat(Analyse) },
+      system,
+      messages: [{ role: "user", content: indhold }],
+      output_config: { effort, format: betaStandardSchemaOutputFormat(format) },
     }, { signal: AbortSignal.timeout(timeoutMs) }).finalMessage();
   } catch (fejl) {
     throw forklar(fejl);
@@ -137,7 +142,15 @@ export async function skrivAnalyse({ laest, fakta: maalinger, nu, klient, timeou
   if (svar.stop_reason !== "end_turn" || !svar.parsed_output) throw new AiFejl(`Claude gav ikke et færdigt svar (${svar.stop_reason}).`);
   const { input_tokens: ind = 0, cache_read_input_tokens: laestCache, cache_creation_input_tokens: nyCache, output_tokens: ud = 0 } = svar.usage || {};
   const indIAlt = ind + (laestCache || 0) + (nyCache || 0);
-  return { analyse: svar.parsed_output, model: svar.model, dollar: (indIAlt * PRIS.ind + ud * PRIS.ud) / 1_000_000 };
+  return { svar: svar.parsed_output, dollar: (indIAlt * PRIS.ind + ud * PRIS.ud) / 1_000_000 };
+}
+
+export async function skrivAnalyse({ laest, fakta: maalinger, nu, klient }) {
+  const { svar, dollar } = await spoerg({
+    klient, system: VEJLEDNING, indhold: lavOpgave({ laest, fakta: maalinger, nu }),
+    format: Analyse, effort: "medium", maxTokens: 16_000, timeoutMs: 170_000,
+  });
+  return { analyse: svar, dollar };
 }
 
 export const lavKlient = (noegle, valg = {}) => new Anthropic({ apiKey: noegle, maxRetries: 2, ...valg });

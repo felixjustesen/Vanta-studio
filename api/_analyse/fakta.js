@@ -11,6 +11,19 @@ export const OMRAADER = {
   automatisering: "Automatisering",
 };
 
+// Det eneste, analysen må anbefale inden for automatisering: noget, Vanta Studio selv bygger.
+// Skal en af løsningerne ikke længere foreslås, er det nok at slette linjen her.
+export const LOESNINGER = {
+  "online booking": { navn: "Online booking", forslag: "online booking", sti: "/ydelser/ai-automatisering" },
+  "chatbot": { navn: "AI-chatbot", forslag: "en chatbot", sti: "/loesninger/ai-chatbot" },
+  "påmindelser om aftaler": { navn: "Bookingpåmindelser", forslag: "automatiske påmindelser", sti: "/loesninger/bookingpaamindelser" },
+  "automatisk genbooking": { navn: "Automatisk genbooking", forslag: "automatisk genbooking", sti: "/loesninger/automatisk-genbooking" },
+  "opfølgning på kunder": { navn: "Kundeopfølgning", forslag: "automatisk opfølgning på kunder", sti: "/loesninger/kundeopfoelgning" },
+  "sortering af mails": { navn: "Sortering af mails", forslag: "sortering af mails med udkast til svar", sti: "/ydelser/ai-automatisering" },
+  "kundesystem": { navn: "Kundesystem (CRM)", forslag: "et kundesystem (CRM)", sti: "/ydelser/integrationer" },
+  "integration mellem systemer": { navn: "Integrationer", forslag: "en integration mellem dine systemer", sti: "/ydelser/integrationer" },
+};
+
 // Robotter, som AI-tjenester og søgemaskiner bruger til at finde sider at vise eller henvise til
 const SOEGEROBOTTER = [["Googlebot", "Google"], ["Bingbot", "Bing og Copilot"], ["OAI-SearchBot", "ChatGPT"], ["PerplexityBot", "Perplexity"], ["Claude-SearchBot", "Claude"]];
 // Robotter, der samler tekst til træning. De har ikke betydning for, om siden kan findes

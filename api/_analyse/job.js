@@ -1,10 +1,11 @@
 // Forløbet fra bestilling til mail:
-//   1. læs hjemmesiden og mål hastigheden   2. lad Claude skrive   3. efterprøv svaret
+//   1. læs hjemmesiden og mål hastigheden   2. lad Claude skrive og læse korrektur   3. efterprøv svaret
 //   4. læg kundens mail i kø                5. send den til Vanta Studio, som kan stoppe den
 import { skrivAnalyse, AiFejl } from "./ai.js";
 import { laesHjemmeside } from "./crawl.js";
 import { byggFakta } from "./fakta.js";
 import { kontroller } from "./kontrol.js";
+import { laesKorrektur } from "./korrektur.js";
 import { fejlmail, godkendelsesmail, INTERN, kundemail, sikkerhedsmail } from "./mail.js";
 import { maalHastighed } from "./pagespeed.js";
 import { styrLink } from "./signatur.js";
@@ -54,10 +55,16 @@ export function lavJob({ env, resend, klient, hent, fetchImpl, now = Date.now, l
     let skrevet;
     try { skrevet = await skrivAnalyse({ laest, fakta, nu, klient }); }
     catch (fejl) { throw fejl instanceof AiFejl ? new Stop(fejl.message, fakta) : fejl; }
-    const { ok, analyse, fjernet } = kontroller({ analyse: skrevet.analyse, fakta, laest, nu });
+    // En fejl i korrekturen må ikke koste kunden analysen. Vanta Studio får besked i stedet
+    const korrektur = await laesKorrektur({ analyse: skrevet.analyse, laest, klient }).catch((fejl) => {
+      log("Analyse", lead.ref, "korrektur", fejl?.message);
+      return { analyse: skrevet.analyse, rettet: null, dollar: 0 };
+    });
+    const dollar = skrevet.dollar + korrektur.dollar;
+    const { ok, analyse, fjernet } = kontroller({ analyse: korrektur.analyse, fakta, laest, nu });
     // Kun i testudgaven: hele resultatet i loggen, så analysen kan holdes op mod siden. Kundens mail er ikke med.
     if (test) {
-      const alt = JSON.stringify({ domaene: laest.domaene, sekunder: Math.round((now() - lead.bestilt) / 1000), dollar: skrevet.dollar, sider: laest.sider.map((s) => s.sti), fakta, raa: skrevet.analyse, fjernet });
+      const alt = JSON.stringify({ domaene: laest.domaene, sekunder: Math.round((now() - lead.bestilt) / 1000), dollar, sider: laest.sider.map((s) => s.sti), fakta, raa: skrevet.analyse, rettet: korrektur.rettet, fjernet });
       for (let i = 0; i * 3_000 < alt.length; i++) noter(`Analyse ${lead.ref} resultat ${i + 1}: ${alt.slice(i * 3_000, (i + 1) * 3_000)}`);
     }
     if (!ok) throw new Stop("Claude skrev for lidt, som kunne bekræftes af målingerne.", fakta);
@@ -70,7 +77,7 @@ export function lavJob({ env, resend, klient, hent, fetchImpl, now = Date.now, l
     });
     const links = Object.fromEntries(["send", "stop"].map((handling) => [handling, styrLink({ base: lead.base, hemmelighed: env.RESEND_API_KEY, handling, id, frist: lead.frist })]));
     try {
-      await internt(lead, godkendelsesmail({ ...data, frist: lead.frist, sendes, links, hastighed, dollar: skrevet.dollar, fjernet }), { idempotens: `analyse/${lead.ref}/godkend` });
+      await internt(lead, godkendelsesmail({ ...data, frist: lead.frist, sendes, links, hastighed, dollar, fjernet, rettet: korrektur.rettet }), { idempotens: `analyse/${lead.ref}/godkend` });
     } catch (fejl) {
       // Vanta Studio skal kunne nå at stoppe mailen. Kan de ikke få besked, bliver den ikke sendt.
       await annuller(id);

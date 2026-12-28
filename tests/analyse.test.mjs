@@ -7,7 +7,7 @@ import { lavStyrHandler } from '../api/analyse-styr.js';
 import { laesHjemmeside } from '../api/_analyse/crawl.js';
 import { Afvist, normaliserDomaene, visDomaene } from '../api/_analyse/domaene.js';
 import { lavOpgave } from '../api/_analyse/ai.js';
-import { byggFakta } from '../api/_analyse/fakta.js';
+import { byggFakta, LOESNINGER } from '../api/_analyse/fakta.js';
 import { erOffentligIp, hent, HentFejl } from '../api/_analyse/hent.js';
 import { kontroller, rens } from '../api/_analyse/kontrol.js';
 import { erTilladt, laesRobots } from '../api/_analyse/robots.js';
@@ -60,21 +60,23 @@ const GODT_SVAR = {
     { omraade: 'soegning', vurdering: 'kan_forbedres', tekst: 'Titler og beskrivelser trænger til arbejde.', fakta: ['F4'] },
     { omraade: 'ai', vurdering: 'mangler', tekst: 'Vi fandt ikke strukturerede data.', fakta: ['F1'] },
     { omraade: 'hjemmeside', vurdering: 'godt', tekst: 'Kunden kan tage kontakt fra alle sider.', fakta: ['F2'] },
-    { omraade: 'automatisering', vurdering: 'mangler', tekst: 'Vi fandt ikke online booking, som ville spare opkald.', fakta: ['F3'] },
   ],
+  automatisering: { loesning: 'online booking', tekst: 'Online booking ville spare dig for opkald.' },
   soegninger: { nu: ['frisør i Odense'], forslag: [{ soegning: 'herreklip odense', hvorfor: 'Siden nævner herrer, men har ikke et afsnit om herreklip.' }] },
   styrker: [{ tekst: 'Priserne står tydeligt på deres egen side.', fakta: ['F1'], citat: { sti: '', tekst: '' } }],
 };
-function falskClaude({ svar = GODT_SVAR, stop = 'end_turn', status = 200, fejl } = {}) {
+function falskClaude({ svar = GODT_SVAR, stop = 'end_turn', status = 200, fejl, rettelser = [] } = {}) {
   const kald = [];
   const linje = (type, d) => `event: ${type}\ndata: ${JSON.stringify({ type, ...d })}\n\n`;
   const klient = new Anthropic({ apiKey: 'falsk', maxRetries: 0, fetch: async (url, init) => {
     kald.push({ headers: new Headers(init.headers), raa: init.body, body: JSON.parse(init.body) });
-    if (status !== 200) return Response.json({ type: 'error', error: fejl }, { status });
-    const tekst = typeof svar === 'string' ? svar : JSON.stringify(svar);
-    return new Response(linje('message_start', { message: { id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-6', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10000, output_tokens: 1 } } })
+    const korrektur = kald.at(-1).body.system.startsWith('Du læser korrektur');
+    if (status !== 200 || (korrektur && !rettelser)) return Response.json({ type: 'error', error: fejl || { type: 'api_error', message: 'nede' } }, { status: status === 200 ? 500 : status });
+    const tekst = korrektur ? JSON.stringify({ rettelser }) : typeof svar === 'string' ? svar : JSON.stringify(svar);
+    const forbrug = korrektur ? [2500, 500] : [10000, 3000];
+    return new Response(linje('message_start', { message: { id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-6', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: forbrug[0], output_tokens: 1 } } })
       + (tekst ? linje('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }) + linje('content_block_delta', { index: 0, delta: { type: 'text_delta', text: tekst } }) + linje('content_block_stop', { index: 0 }) : '')
-      + linje('message_delta', { delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 3000 } }) + linje('message_stop', {}), { headers: { 'content-type': 'text/event-stream' } });
+      + linje('message_delta', { delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: forbrug[1] } }) + linje('message_stop', {}), { headers: { 'content-type': 'text/event-stream' } });
   } });
   return { klient, kald };
 }
@@ -230,17 +232,52 @@ test('priser og tider fra siden må gerne nævnes, også skrevet lidt anderledes
   for (const t of ['Hjemmesider fra 4.999 kr.', 'Dameklip til 1998 kr.', 'Åbent fra kl. 8.15.']) assert.equal(forside(t), '', t);
 });
 
-test('booking og chatbot bliver kun nævnt, når vi anbefaler det', async () => {
+test('booking, chatbot og automatisering er kun med, når det er noget, Vanta Studio bygger', async () => {
   const data = await grundlag();
-  const tekst = (omraade, t, vurdering = 'kan_forbedres') => kontroller({ ...data, analyse: { ...structuredClone(GODT_SVAR), omraader: GODT_SVAR.omraader.map((o) => (o.omraade === omraade ? { ...o, vurdering, tekst: t } : o)) } }).analyse.omraader.find((o) => o.omraade === omraade)?.tekst;
-  const auto = (t, v) => tekst('automatisering', t, v);
-  // Den sætning, Felix faldt over, og andre af samme slags
-  for (const t of ['Kurser ligger som varer i butikken, så et særskilt bookingsystem er næppe nødvendigt.', 'Vi ser ikke behov for mere automatisering lige nu.', 'Vi ser ikke et behov for at tilføje chat.', 'Vi fandt ingen booking, men den er heller ikke nødvendig, når kurser kan købes i kurven.', 'Kunderne har ikke brug for en chatbot.', 'Du behøver hverken booking eller chat, når opgaven først skal ses.', 'Hverken online booking eller chat er nødvendigt her.', 'En chatbot giver næppe mening hos dig.', 'Vi fandt ingen online booking.']) assert.equal(auto(t), undefined, t);
-  assert.equal(auto('Kunderne kan selv booke tid online, og det sparer dig for opkald.', 'godt'), undefined);
+  const proev = (p) => kontroller({ ...data, analyse: { ...structuredClone(GODT_SVAR), ...p } }).analyse;
+  const auto = (loesning, tekst) => proev({ automatisering: { loesning, tekst } }).omraader.find((o) => o.omraade === 'automatisering');
   const besked = 'En besked om nye kursusdatoer kan spare dig for at skrive til kunderne én ad gangen.';
-  assert.equal(auto(`Et særskilt bookingsystem er næppe nødvendigt. ${besked}`), besked);
-  for (const t of ['En kalender kan vise ledige tider, så kunden ikke har brug for at ringe.', 'Med online booking vil det ikke være nødvendigt at aftale tider på mail.', 'En chatbot kan svare på det faste, så du ikke behøver tage telefonen hver gang.', 'Med en kalender kan kunden vælge tid, og så behøver du ikke skrive frem og tilbage.']) assert.equal(auto(t), t);
-  assert.equal(tekst('hjemmeside', 'Telefonnummeret står øverst. En chatbot er ikke relevant her.'), 'Telefonnummeret står øverst.');
+  assert.equal(auto('ingen', 'Et særskilt bookingsystem er næppe nødvendigt.'), undefined);
+  assert.equal(auto('telefonsvarer', besked), undefined); assert.equal(auto('toString', besked), undefined);
+  assert.deepEqual(auto('opfølgning på kunder', besked), { omraade: 'automatisering', vurdering: 'forslag', loesning: 'opfølgning på kunder', tekst: besked });
+  // Den sætning, Felix faldt over, og andre af samme slags
+  const fravalg = ['Kurser ligger som varer i butikken, så et særskilt bookingsystem er næppe nødvendigt.', 'Vi ser ikke behov for mere automatisering lige nu.', 'Vi ser ikke et behov for at tilføje chat.', 'Vi fandt ingen booking, men den er heller ikke nødvendig, når kurser kan købes i kurven.', 'Kunderne har ikke brug for en chatbot.', 'Du behøver hverken booking eller chat, når opgaven først skal ses.', 'Hverken online booking eller chat er nødvendigt her.', 'En chatbot giver næppe mening hos dig.'];
+  for (const s of fravalg) {
+    assert.equal(auto('chatbot', s), undefined, s); assert.equal(auto('opfølgning på kunder', `${s} ${besked}`).tekst, besked, s);
+    assert.equal(proev({ omraader: GODT_SVAR.omraader.map((o) => (o.omraade === 'hjemmeside' ? { ...o, tekst: `Telefonnummeret står øverst. ${s}` } : o)) }).omraader.find((o) => o.omraade === 'hjemmeside').tekst, 'Telefonnummeret står øverst.', s);
+  }
+  for (const s of ['En kalender kan vise ledige tider, så kunden ikke har brug for at ringe.', 'Med online booking vil det ikke være nødvendigt at aftale tider på mail.', 'En chatbot kan svare på det faste, så du ikke behøver tage telefonen hver gang.', 'Med en kalender kan kunden vælge tid, og så behøver du ikke skrive frem og tilbage.', 'Du har allerede online booking. Næste skridt kan være en besked, når det er tid til næste klip.']) assert.equal(auto('online booking', s).tekst, s);
+});
+
+test('løsningen i mailen peger på den rigtige side, og uden et forslag er emnet helt væk', async () => {
+  const mail = async (automatisering) => { const a = opret({ claude: falskClaude({ svar: { ...GODT_SVAR, automatisering } }) }); await a.kald(); await a.faerdig(); return a.resend.kald.filter((k) => k.sti === '/emails')[1].body.text; };
+  const med = await mail({ loesning: 'automatisk genbooking', tekst: 'Kunden kan få en besked, når det er tid til næste klip.' });
+  assert.match(med, /Automatisering: Vi foreslår automatisk genbooking\nKunden kan få/); assert.match(med, /\* Automatisk genbooking: Vi bygger løsningen.* https:\/\/www\.vantastudio\.dk\/loesninger\/automatisk-genbooking/);
+  assert.doesNotMatch(await mail({ loesning: 'ingen', tekst: '' }), /booking|chat|automatisering|påmind/i);
+  for (const { sti } of Object.values(LOESNINGER)) assert.ok(fs.existsSync(new URL(`..${sti}.html`, import.meta.url)), sti);
+});
+
+test('korrekturen retter små slåfejl, men aldrig tal, navne fra siden eller meningen', async () => {
+  const svar = { ...GODT_SVAR, vigtigst: [{ ...GODT_SVAR.vigtigst[0], hvorfor: 'Titlen kanforklare, hvor man kan bestile tid. Bestile er nemt.', citat: { sti: '/', tekst: 'Frisør i Odense' } }, GODT_SVAR.vigtigst[1]] };
+  const rettelser = [
+    { forkert: 'bestile', rigtigt: 'bestille' }, { forkert: 'kanforklare', rigtigt: 'kan forklare' },
+    { forkert: 'Odense', rigtigt: 'Odensen' }, // står på kundens side
+    { forkert: 'forsiden', rigtigt: 'bagsiden' }, { forkert: 'Titlen', rigtigt: 'Titlerne' }, { forkert: 'nemt', rigtigt: 'nemt og hurtigt' }, { forkert: 'F4', rigtigt: 'F5' }, { forkert: 'findes ikke', rigtigt: 'findes ikk' }, { forkert: '.*', rigtigt: 'x' },
+  ];
+  const a = opret({ claude: falskClaude({ svar, rettelser }) }); await a.kald(); await a.faerdig();
+  const [, kunde, godkend] = a.resend.kald.filter((k) => k.sti === '/emails').map((k) => k.body.text);
+  assert.match(kunde, /Titlen kan forklare, hvor man kan bestille tid\. Bestile er nemt\./);
+  assert.match(kunde, /Giv forsiden en rigtig titel/); assert.match(kunde, /Frisør i Odense til herrer/);
+  assert.match(godkend, /Rettede slåfejl: bestile til bestille, kanforklare til kan forklare\n/); assert.doesNotMatch(kunde, /slåfejl/);
+  const [, korrektur] = a.claude.kald;
+  assert.equal(korrektur.body.model, 'claude-opus-5-6'); assert.equal(korrektur.body.output_config.effort, 'low'); assert.ok(!korrektur.raa.includes(KUNDE)); assert.ok(!korrektur.body.messages[0].content.includes('F4'));
+});
+
+test('fejler korrekturen, får kunden stadig sin analyse, og Vanta Studio får besked', async () => {
+  const a = opret({ claude: falskClaude({ rettelser: null }) }); await a.kald(); await a.faerdig();
+  const mails = a.resend.kald.filter((k) => k.sti === '/emails').map((k) => k.body);
+  assert.equal(mails.length, 3); assert.match(mails[1].subject, /Din analyse af/); assert.match(mails[2].text, /Korrekturlæsningen kørte ikke/); assert.doesNotMatch(mails[1].text, /Korrektur/);
+  assert.match(a.logs.join(), /korrektur/);
 });
 
 test('kontrollen retter vurderinger, steder, søgetal og titler', async () => {
@@ -254,7 +291,7 @@ test('kontrollen retter vurderinger, steder, søgetal og titler', async () => {
   } });
   assert.match(r.analyse.indledning, /^Vi har gennemgået salonsaks\.dk/);
   assert.equal(r.analyse.forside.titel, ''); assert.match(r.analyse.forside.beskrivelse, /^Klipning/);
-  assert.deepEqual(r.analyse.omraader.map((o) => o.vurdering), ['kan_forbedres', 'kan_forbedres', 'kan_forbedres']);
+  assert.deepEqual(r.analyse.omraader.map((o) => o.vurdering), ['kan_forbedres', 'kan_forbedres', 'kan_forbedres', 'forslag']);
   assert.deepEqual(r.analyse.soegninger.nu, ['frisør i Odense']);
   assert.deepEqual(r.analyse.soegninger.forslag.map((f) => f.soegning), ['dameklip odense']);
   assert.equal(r.fjernet.length, 4);
@@ -290,7 +327,8 @@ test('testudgaven sender aldrig noget til kunden', async () => {
   assert.equal(mails[1].body.scheduled_at, '2026-12-28T15:35:00.000Z'); // kl. 16:35, ti minutter før fristen
   assert.equal(mails[1].body.reply_to, INTERN); assert.equal(mails[2].body.scheduled_at, undefined); assert.equal(mails[2].body.reply_to, KUNDE);
   assert.match(mails[2].body.text, /Må få råd og tilbud bagefter: Ja/); assert.ok(mails[2].body.text.includes(SAMTYKKE));
-  assert.match(mails[2].body.text, /cirka 0,10 dollar/);
+  assert.match(mails[2].body.text, /cirka 0,12 dollar/); // begge kald tæller med
+  assert.match(mails[1].body.text, /Automatisering: Vi foreslår online booking\nOnline booking ville spare dig for opkald\./);
   assert.equal(new Set(mails.map((m) => m.headers['Idempotency-Key'])).size, 3);
   assert.equal(a.resend.kald.at(-1).sti, '/emails/00000000-0000-4000-8000-000000000001/cancel');
 });
