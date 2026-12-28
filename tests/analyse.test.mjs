@@ -1,0 +1,391 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import Anthropic from '@anthropic-ai/sdk';
+import { lavAnalyseHandler, SAMTYKKE } from '../api/analyse.js';
+import { lavStyrHandler } from '../api/analyse-styr.js';
+import { laesHjemmeside } from '../api/_analyse/crawl.js';
+import { Afvist, normaliserDomaene, visDomaene } from '../api/_analyse/domaene.js';
+import { byggFakta } from '../api/_analyse/fakta.js';
+import { erOffentligIp, hent, HentFejl } from '../api/_analyse/hent.js';
+import { kontroller, rens } from '../api/_analyse/kontrol.js';
+import { erTilladt, laesRobots } from '../api/_analyse/robots.js';
+import { laesSide } from '../api/_analyse/side.js';
+import { fristTekst, klokken, MINUT, vaelgFrist } from '../api/_analyse/tid.js';
+
+const NU = Date.UTC(2026, 11, 28, 13, 45, 20); // kl. 14:45:20 i Danmark
+const KUNDE = 'kunde@example.com';
+const INTERN = 'kontakt@vantastudio.dk';
+
+// ---------- Efterligninger: en lille hjemmeside, Resend og Claude ----------
+const ORD = 'Vi klipper herrer og damer i Odense og har plads til alle slags hår. '.repeat(14);
+const html = (titel, krop, hoved = '') => `<!doctype html><html lang="da"><head><title>${titel}</title><meta name="viewport" content="width=device-width">${hoved}</head><body><nav><a href="/">Hjem</a><a href="/priser">Priser</a><a href="/kontakt">Kontakt</a><a href="/login">Log ind</a><a href="/en/prices">English</a><a href="/privatlivspolitik">Privatliv</a><a href="/menu.pdf">Menu</a></nav><main>${krop}</main><footer>© 2021 Salon Saks. Ring på 66 12 34 56</footer></body></html>`;
+const SIDER = {
+  '/': html('Forside', `<h1>Frisør i Odense</h1><p>${ORD}</p><img src="a.jpg"><img src="b.jpg"><img src="c.jpg">`),
+  '/priser': html('Priser', `<h1>Priser</h1><h2>Hvad koster en klipning?</h2><p>Klipning fra 349 kr. ${ORD}</p>`, '<meta name="description" content="Se priserne hos Salon Saks">'),
+  '/kontakt': html('Kontakt', '<h1>Kontakt</h1><form><input name="navn"><input type="email" name="email"><textarea name="besked"></textarea></form>'),
+  '/privatlivspolitik': html('Privatliv', `<h1>Privatliv</h1><p>${ORD}</p>`),
+  '/en/prices': html('Prices', '<h1>Prices</h1>'),
+};
+function falskHent(sider = SIDER, { vaert = 'salonsaks.dk', robots } = {}) {
+  const kald = [];
+  const f = async (adresse) => {
+    const u = new URL(adresse);
+    kald.push(u.href);
+    if (u.hostname.replace(/^www\./, '') !== vaert) throw Object.assign(new Error('x'), { code: 'ENOTFOUND' });
+    const svar = (status, krop, type) => ({ status, headers: { 'content-type': type }, krop: Buffer.from(krop), url: `https://${vaert}${u.pathname}`, kaede: [], ms: 5, afkortet: false });
+    if (u.pathname === '/robots.txt' && robots) return svar(200, robots, 'text/plain');
+    return sider[u.pathname] ? svar(200, sider[u.pathname], 'text/html; charset=utf-8') : svar(404, 'nej', 'text/plain');
+  };
+  return Object.assign(f, { kald });
+}
+function falskResend(eget = () => null) {
+  const kald = [];
+  const fetchImpl = async (url, init = {}) => {
+    assert.ok(String(url).startsWith('https://api.resend.com/'), `uventet kald: ${url}`);
+    kald.push({ metode: init.method, sti: String(url).slice(22), body: init.body ? JSON.parse(init.body) : null, headers: init.headers });
+    return eget(kald.at(-1), kald) || Response.json({ id: `00000000-0000-4000-8000-${String(kald.length).padStart(12, '0')}` });
+  };
+  return { kald, fetchImpl };
+}
+const GODT_SVAR = {
+  indledning: 'Salon Saks er en frisør i Odense. Det vigtigste er at give forsiden en rigtig titel.',
+  vigtigst: [
+    { overskrift: 'Giv forsiden en rigtig titel', hvorfor: 'Titlen er det første, kunden ser i Google.', saadan: 'Skriv ydelse, by og navn i titlen på forsiden.', fakta: ['F4'] },
+    { overskrift: 'Skriv beskrivelser til siderne', hvorfor: 'Ellers vælger Google selv en tekst.', saadan: 'Skriv to sætninger til hver side.', fakta: ['F6'] },
+  ],
+  forside: { titel: 'Frisør i Odense til herrer og damer | Salon Saks', beskrivelse: '' },
+  omraader: [
+    { omraade: 'soegning', vurdering: 'kan_forbedres', tekst: 'Titler og beskrivelser trænger til arbejde.', fakta: ['F4'] },
+    { omraade: 'ai', vurdering: 'mangler', tekst: 'Vi fandt ikke strukturerede data.', fakta: ['F1'] },
+    { omraade: 'hjemmeside', vurdering: 'godt', tekst: 'Kunden kan tage kontakt fra alle sider.', fakta: ['F2'] },
+    { omraade: 'automatisering', vurdering: 'mangler', tekst: 'Vi fandt ikke online booking, som ville spare opkald.', fakta: ['F3'] },
+  ],
+  soegninger: { nu: ['frisør i Odense'], forslag: [{ soegning: 'herreklip odense', hvorfor: 'Siden nævner herrer, men har ikke et afsnit om herreklip.' }] },
+  styrker: [{ tekst: 'Priserne står tydeligt på deres egen side.', fakta: ['F1'] }],
+};
+function falskClaude({ svar = GODT_SVAR, stop = 'end_turn', status = 200, fejl } = {}) {
+  const kald = [];
+  const linje = (type, d) => `event: ${type}\ndata: ${JSON.stringify({ type, ...d })}\n\n`;
+  const klient = new Anthropic({ apiKey: 'falsk', maxRetries: 0, fetch: async (url, init) => {
+    kald.push({ headers: new Headers(init.headers), raa: init.body, body: JSON.parse(init.body) });
+    if (status !== 200) return Response.json({ type: 'error', error: fejl }, { status });
+    const tekst = typeof svar === 'string' ? svar : JSON.stringify(svar);
+    return new Response(linje('message_start', { message: { id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-6', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10000, output_tokens: 1 } } })
+      + (tekst ? linje('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }) + linje('content_block_delta', { index: 0, delta: { type: 'text_delta', text: tekst } }) + linje('content_block_stop', { index: 0 }) : '')
+      + linje('message_delta', { delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 3000 } }) + linje('message_stop', {}), { headers: { 'content-type': 'text/event-stream' } });
+  } });
+  return { klient, kald };
+}
+
+function opret({ env = {}, resend = falskResend(), claude = falskClaude(), hentImpl = falskHent(), ...andet } = {}) {
+  const job = [];
+  const logs = [];
+  const handler = lavAnalyseHandler({
+    env: { RESEND_API_KEY: 're_test', ANTHROPIC_API_KEY: 'sk-test', VERCEL: '1', VERCEL_ENV: 'preview', ...env },
+    now: () => NU, waitUntil: (p) => job.push(p), fetchImpl: resend.fetchImpl, klient: claude.klient, hent: hentImpl,
+    slaaOp: async () => ({ address: '93.184.216.34' }), vent: async () => {}, log: (...a) => logs.push(a.join(' ')), ...andet,
+  });
+  const kald = async (body = {}, patch = {}) => {
+    const vaert = 'vanta-studio-git-analyse-test-felixs-projects-44bd69d7.vercel.app';
+    const res = { kode: 0, headers: {}, body: undefined, setHeader(k, v) { this.headers[k.toLowerCase()] = v; return this; }, status(k) { this.kode = k; return this; }, json(b) { this.body = b; return this; }, send(b) { this.body = b; return this; } };
+    await handler({ method: 'POST', headers: { host: vaert, origin: `https://${vaert}`, 'sec-fetch-site': 'same-origin', ...patch.headers }, socket: { remoteAddress: '192.0.2.1' }, body: { domaene: 'salonsaks.dk', email: KUNDE, ...body }, ...Object.fromEntries(Object.entries(patch).filter(([k]) => k !== 'headers')) }, res);
+    return res;
+  };
+  return { kald, job, logs, resend, claude, faerdig: () => Promise.all(job) };
+}
+
+// ---------- Domæner og adresser ----------
+test('domæner bliver renset, og alt andet end offentlige domæner bliver afvist', () => {
+  for (const [ind, ud] of [['firma.dk', 'firma.dk'], [' HTTPS://www.Firma.dk/om-os?x=1#top ', 'www.firma.dk'], ['firma.dk.', 'firma.dk'], ['http://firma.dk:80/', 'firma.dk'], ['blåbærgrød.dk', 'xn--blbrgrd-fxak7p.dk'], ['shop.firma.co.uk', 'shop.firma.co.uk']]) assert.equal(normaliserDomaene(ind), ud);
+  assert.equal(visDomaene('www.xn--blbrgrd-fxak7p.dk'), 'blåbærgrød.dk');
+  for (const ind of ['', 'firma', 'localhost', 'server.local', 'db.internal', '127.0.0.1', '0x7f.1', '2130706433', '[::1]', 'http://[::1]/', 'firma.dk:8080', 'ftp://firma.dk', 'javascript:alert(1)', 'info@firma.dk', 'https://a:b@firma.dk', 'facebook.com/firma', 'www.instagram.com/x', 'a'.repeat(400) + '.dk', '-x.dk', 'x..dk', null, {}, 'firma.123']) {
+    assert.throws(() => normaliserDomaene(ind), Afvist, String(ind));
+  }
+});
+
+test('kun offentlige IP-adresser må hentes', () => {
+  for (const ip of ['8.8.8.8', '76.76.21.21', '2606:4700::1111', '2a00:1450:400f::1']) assert.equal(erOffentligIp(ip), true, ip);
+  for (const ip of ['0.0.0.0', '10.1.2.3', '100.64.0.1', '127.0.0.1', '169.254.169.254', '172.16.0.1', '172.31.255.255', '192.168.1.1', '198.18.0.1', '224.0.0.1', '255.255.255.255', '::', '::1', '::ffff:10.0.0.1', '::ffff:7f00:1', '64:ff9b::7f00:1', 'fc00::1', 'fd12::1', 'fe80::1', 'ff02::1', '2001:db8::1', '2002:7f00:1::', 'firma.dk', '']) assert.equal(erOffentligIp(ip), false, ip);
+});
+
+test('et domæne, der peger på en intern adresse, bliver ikke hentet', async () => {
+  let spurgt = 0;
+  const opslag = (vaert, valg, svar) => { spurgt++; svar(null, [{ address: '169.254.169.254', family: 4 }, { address: '::1', family: 6 }]); };
+  await assert.rejects(hent('http://ond.firma.dk/', { opslag }), (e) => e instanceof HentFejl && e.code === 'ELUKKET');
+  assert.equal(spurgt, 1);
+  for (const adresse of ['http://127.0.0.1/', 'http://169.254.169.254/latest/meta-data', 'http://localhost/', 'https://firma.dk:8443/', 'file:///etc/passwd', 'https://a:b@firma.dk/']) {
+    await assert.rejects(hent(adresse, { opslag }), (e) => e.code === 'ELUKKET', adresse);
+  }
+  assert.equal(spurgt, 1);
+});
+
+// ---------- robots.txt og valg af sider ----------
+test('robots.txt følger den mest præcise gruppe og den længste regel', () => {
+  const r = laesRobots('User-agent: *\nDisallow: /privat\nAllow: /privat/aaben\nDisallow: /*.pdf$\n\nUser-agent: GPTBot\nUser-agent: CCBot\nDisallow: /\n\nSitemap: https://x.dk/s.xml');
+  assert.deepEqual([erTilladt(r, 'Googlebot', '/'), erTilladt(r, 'Googlebot', '/privat/x'), erTilladt(r, 'Googlebot', '/privat/aaben/1'), erTilladt(r, 'Googlebot', '/a/b.pdf'), erTilladt(r, 'Googlebot', '/a/b.pdf?x'), erTilladt(r, 'GPTBot', '/'), erTilladt(r, 'ccbot', '/x'), erTilladt(r, 'OAI-SearchBot', '/')], [true, false, true, false, true, false, false, true]);
+  assert.deepEqual(r.sitemaps, ['https://x.dk/s.xml']);
+  assert.equal(erTilladt(laesRobots('User-agent: *\nDisallow:'), 'Googlebot'), true);
+});
+
+test('læser de vigtige sider og springer login, filer og andre sprog over', async () => {
+  const h = falskHent(SIDER, { robots: 'User-agent: *\nDisallow: /priser' });
+  const uden = await laesHjemmeside('salonsaks.dk', { hent: falskHent() });
+  assert.deepEqual(uden.sider.map((s) => s.sti), ['/', '/priser', '/kontakt', '/privatlivspolitik']);
+  const med = await laesHjemmeside('salonsaks.dk', { hent: h });
+  assert.ok(!med.sider.some((s) => s.sti === '/priser'));
+  assert.ok(!h.kald.some((u) => /login|\/en\/|\.pdf/.test(u)));
+});
+
+test('siger nej til sider, der ikke giver nok at bygge på', async () => {
+  const tom = await laesHjemmeside('salonsaks.dk', { hent: falskHent({ '/': '<html><head><title>App</title></head><body><div id="root"></div></body></html>' }) });
+  assert.equal(tom.ok, false); assert.match(tom.grund, /JavaScript/);
+  const vaek = await laesHjemmeside('findesikke.dk', { hent: falskHent() });
+  assert.equal(vaek.ok, false); assert.match(vaek.grund, /findes ikke/);
+});
+
+test('læser også gamle danske tegnsæt rigtigt', () => {
+  const side = laesSide({ status: 200, url: 'https://x.dk/', headers: { 'content-type': 'text/html; charset=iso-8859-1' }, krop: Buffer.from('<title>Rødgrød på Ærø</title><h1>Smørrebrød</h1>', 'latin1') });
+  assert.equal(side.titel, 'Rødgrød på Ærø'); assert.deepEqual(side.h1, ['Smørrebrød']);
+});
+
+// ---------- Målinger ----------
+async function grundlag(sider = SIDER, valg) {
+  const laest = await laesHjemmeside('salonsaks.dk', { hent: falskHent(sider, valg) });
+  return { laest, fakta: byggFakta({ laest, hastighed: { maalt: true, score: 41, lcp: 5230 }, nu: NU }), nu: NU };
+}
+
+test('målingerne passer med siden', async () => {
+  const { fakta } = await grundlag();
+  const har = (moenster, status) => assert.ok(fakta.some((f) => moenster.test(f.tekst) && f.status === status), `${moenster} ${status}\n${fakta.map((f) => `${f.id} ${f.status} ${f.tekst}`).join('\n')}`);
+  har(/^Forsidens titel er "Forside" \(7 tegn\)/, 'problem');
+  har(/^3 af 4 sider mangler en beskrivelse, .*\(\/, \/kontakt, \/privatlivspolitik\)/, 'problem');
+  har(/^3 af 3 billeder mangler en billedtekst/, 'problem');
+  har(/^Google giver mobiludgaven 41 ud af 100 for hastighed.* 5,2 sekunder/, 'problem');
+  har(/^Vi fandt ingen strukturerede data/, 'problem');
+  har(/^Telefonnummeret står på siden, men kunden kan ikke trykke/, 'problem');
+  har(/^Der er en kontaktformular med 3 felter på \/kontakt/, 'info');
+  har(/^Der står priser på 1 af 4 sider \(\/priser\)/, 'info');
+  har(/^Der står stadig 2021 ved copyright/, 'problem');
+  har(/^Vi fandt ingen online booking/, 'info');
+  assert.deepEqual(fakta.map((f) => f.id), fakta.map((_, i) => `F${i + 1}`));
+});
+
+test('robots.txt: søgerobotter er et problem, træning er et valg', async () => {
+  const soeg = (await grundlag(SIDER, { robots: 'User-agent: OAI-SearchBot\nDisallow: /' })).fakta;
+  assert.ok(soeg.some((f) => f.status === 'problem' && /OAI-SearchBot \(ChatGPT\)/.test(f.tekst)));
+  const traening = (await grundlag(SIDER, { robots: 'User-agent: GPTBot\nDisallow: /' })).fakta;
+  assert.ok(traening.some((f) => f.status === 'info' && /GPTBot bruger teksten til træning/.test(f.tekst)));
+  assert.ok(!traening.some((f) => f.status === 'problem' && /GPTBot/.test(f.tekst)));
+  const alt = (await grundlag(SIDER, { robots: 'User-agent: *\nDisallow: /' })).fakta;
+  assert.ok(alt.some((f) => f.status === 'problem' && /holde sig væk fra hele siden/.test(f.tekst)));
+});
+
+// ---------- Kontrollen af Claudes svar ----------
+test('kontrollen lader et dækket svar passere og fjerner det udokumenterede', async () => {
+  const data = await grundlag();
+  const id = (m) => data.fakta.find((f) => m.test(f.tekst)).id;
+  const titel = id(/^Forsidens titel/); const beskrivelser = id(/mangler en beskrivelse/);
+  const raad = (p) => ({ overskrift: 'Ret titlen', hvorfor: 'Den er det første, kunden ser.', saadan: 'Skriv ydelse og by.', fakta: [titel], ...p });
+  const proev = (p) => kontroller({ ...data, analyse: { ...structuredClone(GODT_SVAR), ...p } });
+
+  const god = proev({ vigtigst: [raad(), raad({ hvorfor: 'Det gælder 3 af 4 sider.', fakta: [beskrivelser] })] });
+  assert.equal(god.ok, true); assert.equal(god.analyse.vigtigst.length, 2);
+
+  for (const [p, grund] of [
+    [{ fakta: ['F99'] }, /henviser ikke/], [{ fakta: [] }, /henviser ikke/],
+    [{ hvorfor: 'Det gælder 2 af 4 sider.', fakta: [beskrivelser] }, /tallet 2/],
+    [{ hvorfor: 'To af siderne mangler det.', fakta: [titel] }, /antallet/],
+    [{ hvorfor: 'Det giver 30 % flere besøg.' }, /tallet 30/],
+    [{ hvorfor: 'Frisøren har 4812 kunder.' }, /tallet 4812/],
+    [{ saadan: 'Klik på https://ond.example/login.' }, /adresse/], [{ saadan: 'Log ind på ond-side.com.' }, /adresse/], [{ saadan: 'Skriv til chef@ond.dk.' }, /adresse/],
+    [{ hvorfor: 'Så er du garanteret en førsteplads.' }, /lover/], [{ saadan: '' }, /tom/], [{ saadan: 'x '.repeat(400) }, /for lang/],
+  ]) {
+    const r = proev({ vigtigst: [raad(p)] });
+    assert.equal(r.ok, false, JSON.stringify(p)); assert.match(r.fjernet[0].grund, grund);
+  }
+  // Tal, der står på siden, må gerne nævnes
+  assert.equal(proev({ vigtigst: [raad({ hvorfor: 'Du viser prisen på 349 kr. på en anden side.', fakta: [titel] })] }).ok, false);
+  assert.equal(proev({ vigtigst: [raad({ hvorfor: 'Klipning til 349 er kun nævnt ét sted.', fakta: [titel] })] }).ok, true);
+  for (const saadan of ['Ret titlen på www.salonsaks.dk.', 'Ret titlen på salonsaks.dk, og gem.', 'Ret titlen på https://salonsaks.dk/priser.']) assert.equal(proev({ vigtigst: [raad({ saadan })] }).ok, true, saadan);
+  for (const saadan of ['Se salonsaks.dk.ond.com.', 'Se https://ond.io/salonsaks.dk', 'Se ondsalonsaks.dk']) assert.equal(proev({ vigtigst: [raad({ saadan })] }).ok, false, saadan);
+  const booking = { ...data, laest: { ...data.laest, skrevet: 'salonsaksen.dk' }, fakta: [...data.fakta, { id: 'F9', omraade: 'automatisering', status: 'godt', tekst: 'Siden bruger online booking (Bestilling.nu).' }] };
+  assert.equal(kontroller({ ...booking, analyse: { ...structuredClone(GODT_SVAR), vigtigst: [raad({ saadan: 'Vis linket til Bestilling.nu øverst på salonsaksen.dk.' })] } }).ok, true);
+  assert.equal(proev({ vigtigst: [raad({ saadan: 'Vis linket til Bestilling.nu øverst.' })] }).ok, false);
+  const dansk = kontroller({ ...data, laest: { ...data.laest, domaene: 'blåbærgrød.dk' }, analyse: { ...structuredClone(GODT_SVAR), vigtigst: [raad({ saadan: 'Ret titlen på blåbærgrød.dk.' })] } });
+  assert.equal(dansk.ok, true);
+});
+
+test('kontrollen retter vurderinger, steder, søgetal og titler', async () => {
+  const data = await grundlag();
+  const r = kontroller({ ...data, analyse: { ...structuredClone(GODT_SVAR),
+    indledning: 'Siden har 900 fejl!',
+    forside: { titel: 'Frisør i Odense til både herrer, damer, børn og alle andre | Salon Saks', beskrivelse: 'Klipning til herrer og damer i Odense. Se priser, og ring til Salon Saks.' },
+    omraader: GODT_SVAR.omraader.map((o) => ({ ...o, vurdering: 'godt' })),
+    soegninger: { nu: ['frisør i Odense', 'se mere på ond.com'], forslag: [
+      { soegning: 'Frisør i Aarhus', hvorfor: 'Byen mangler.' }, { soegning: 'herreklip', hvorfor: 'Den er meget populær.' }, { soegning: '"Dameklip Odense"', hvorfor: 'Siden har ikke et afsnit om det.' }] },
+  } });
+  assert.match(r.analyse.indledning, /^Vi har gennemgået salonsaks\.dk/);
+  assert.equal(r.analyse.forside.titel, ''); assert.match(r.analyse.forside.beskrivelse, /^Klipning/);
+  assert.deepEqual(r.analyse.omraader.map((o) => o.vurdering), ['kan_forbedres', 'kan_forbedres', 'kan_forbedres', 'godt']);
+  assert.deepEqual(r.analyse.soegninger.nu, ['frisør i Odense']);
+  assert.deepEqual(r.analyse.soegninger.forslag.map((f) => f.soegning), ['dameklip odense']);
+  assert.equal(r.fjernet.length, 4);
+});
+
+test('tankestreger, udråbstegn og markdown bliver rettet', () => {
+  assert.equal(rens('Hurtig – og **enkel** — side! Åbent 8–16 😀'), 'Hurtig, og enkel, side. Åbent 8 til 16');
+  assert.equal(rens('Frisør – Odense', ' | '), 'Frisør | Odense');
+});
+
+// ---------- Tid ----------
+test('fristen er to timer frem i dansk tid, også omkring midnat og sommertid', () => {
+  assert.equal(klokken(vaelgFrist(undefined, NU)), '16:45');
+  const vist = NU - 20_000 + 120 * MINUT;
+  assert.equal(vaelgFrist(vist - MINUT, NU), vist - MINUT); // siden viste 16:44 et øjeblik før
+  for (const forkert of [NU + 5 * MINUT, NU + 600 * MINUT, vist + 1, 'x', NaN, -1, null, {}]) assert.equal(vaelgFrist(forkert, NU), vist);
+  assert.equal(fristTekst(Date.UTC(2026, 11, 28, 23, 30), Date.UTC(2026, 11, 28, 21, 30)), 'kl. 00:30 i nat');
+  assert.equal(fristTekst(Date.UTC(2026, 11, 28, 1, 30), Date.UTC(2026, 11, 27, 23, 30)), 'kl. 02:30');
+  assert.equal(klokken(Date.UTC(2026, 6, 1, 12, 0)), '14:00');
+});
+
+// ---------- Hele forløbet ----------
+test('testudgaven sender aldrig noget til kunden', async () => {
+  const a = opret({ env: { ANALYSE_LIVE: '1' } }); // selv om nogen slår det til i Preview
+  const svar = await a.kald({ opfoelgning: true });
+  assert.equal(svar.kode, 202); assert.deepEqual(svar.body, { ok: true, domaene: 'salonsaks.dk', klokken: '16:45', frist: 'kl. 16:45' });
+  assert.equal(a.resend.kald.length, 1, 'sikkerhedsmailen er i kø før svaret');
+  await a.faerdig();
+  const mails = a.resend.kald.filter((k) => k.sti === '/emails');
+  assert.deepEqual(mails.map((m) => m.body.to), [[INTERN], [INTERN], [INTERN]]);
+  assert.ok(mails.every((m) => m.body.subject.startsWith('[TEST] ')));
+  assert.equal(mails[0].body.scheduled_at, new Date(NU + 15 * MINUT).toISOString());
+  assert.equal(mails[1].body.scheduled_at, '2026-12-28T15:35:00.000Z'); // kl. 16:35, ti minutter før fristen
+  assert.equal(mails[1].body.reply_to, INTERN); assert.equal(mails[2].body.scheduled_at, undefined); assert.equal(mails[2].body.reply_to, KUNDE);
+  assert.match(mails[2].body.text, /Må få råd og tilbud bagefter: Ja/); assert.ok(mails[2].body.text.includes(SAMTYKKE));
+  assert.match(mails[2].body.text, /cirka 0,10 dollar/);
+  assert.equal(new Set(mails.map((m) => m.headers['Idempotency-Key'])).size, 3);
+  assert.equal(a.resend.kald.at(-1).sti, '/emails/00000000-0000-4000-8000-000000000001/cancel');
+});
+
+test('kun produktion med ANALYSE_LIVE=1 sender til kunden', async () => {
+  const live = opret({ env: { VERCEL_ENV: 'production', ANALYSE_LIVE: '1' } });
+  const h = { host: 'www.vantastudio.dk', origin: 'https://www.vantastudio.dk' };
+  await live.kald({}, { headers: h }); await live.faerdig();
+  const [sikkerhed, kunde, godkend] = live.resend.kald.map((k) => k.body);
+  assert.deepEqual([sikkerhed.to, kunde.to, godkend.to], [[INTERN], [KUNDE], [INTERN]]);
+  assert.equal(kunde.subject, 'Din analyse af salonsaks.dk'); assert.ok(!/test/i.test(kunde.text)); assert.ok(!kunde.text.includes(KUNDE));
+  assert.match(godkend.text, /https:\/\/www\.vantastudio\.dk\/api\/analyse-styr\?h=send/);
+  await live.kald({}, { headers: h }); // dobbeltklik
+  assert.equal(live.job.length, 1);
+  const uden = opret({ env: { VERCEL_ENV: 'production' } });
+  await uden.kald({}, { headers: h }); await uden.faerdig();
+  assert.ok(uden.resend.kald.filter((k) => k.body).every((k) => k.body.to[0] === INTERN));
+});
+
+test('Claude får målinger og sidens tekst, men aldrig kundens mail', async () => {
+  const a = opret(); await a.kald(); await a.faerdig();
+  const [{ body, raa, headers }] = a.claude.kald;
+  assert.ok(!raa.includes(KUNDE)); assert.ok(!raa.includes('example.com'));
+  assert.equal(body.model, 'claude-opus-5-6'); assert.equal(body.fallbacks, 'default'); assert.equal(body.output_config.effort, 'medium'); assert.equal(body.output_config.format.type, 'json_schema');
+  assert.match(headers.get('anthropic-beta'), /server-side-fallback-2026-07-01/);
+  assert.equal(body.tools, undefined); assert.equal(body.temperature, undefined); assert.equal(body.thinking, undefined);
+  assert.match(body.messages[0].content, /F1 \[soegning, /); assert.match(body.messages[0].content, /Klipning fra 349 kr\./);
+});
+
+for (const [navn, valg, grund] of [
+  ['siden ikke kan læses', { hentImpl: falskHent({ '/': '<html><body>Snart</body></html>' }) }, /kunne kun læse 1 ord/],
+  ['Claude afviser', { claude: falskClaude({ svar: '', stop: 'refusal' }) }, /ville ikke analysere/],
+  ['svaret bliver kappet af', { claude: falskClaude({ svar: '{"indledning":"Sal', stop: 'max_tokens' }) }, /ikke i det aftalte format|ikke et færdigt svar/],
+  ['formatet ikke holder', { claude: falskClaude({ svar: '', stop: 'schema_enforcement_failed' }) }, /schema_enforcement_failed/],
+  ['nøglen er forkert', { claude: falskClaude({ status: 401, fejl: { type: 'authentication_error', message: 'invalid x-api-key' } }) }, /ANTHROPIC_API_KEY/],
+  ['forbrugsloftet er nået', { claude: falskClaude({ status: 429, fejl: { type: 'rate_limit_error', message: 'limit' } }) }, /forbrugsgrænsen/],
+  ['alt bliver fjernet af kontrollen', { claude: falskClaude({ svar: { ...GODT_SVAR, vigtigst: GODT_SVAR.vigtigst.map((v) => ({ ...v, fakta: [] })) } }) }, /kunne bekræftes/],
+]) {
+  test(`kunden får ingen mail, og Vanta Studio får besked, når ${navn}`, async () => {
+    const a = opret(valg); assert.equal((await a.kald()).kode, 202); await a.faerdig();
+    const mails = a.resend.kald.filter((k) => k.sti === '/emails').map((k) => k.body);
+    assert.equal(mails.length, 2); assert.match(mails[1].subject, /kunne ikke laves/); assert.match(mails[1].text, grund); assert.equal(mails[1].reply_to, KUNDE);
+    assert.match(a.resend.kald.at(-1).sti, /1\/cancel$/); // sikkerhedsmailen er ikke længere nødvendig
+    assert.ok(!a.logs.join().includes(KUNDE));
+  });
+}
+
+test('kan Vanta Studio ikke få besked, bliver kundens mail trukket tilbage', async () => {
+  const resend = falskResend((k) => (k.body && !k.body.scheduled_at ? Response.json({ name: 'internal_server_error', message: 'nede' }, { status: 500 }) : null));
+  const a = opret({ resend }); await a.kald(); await a.faerdig();
+  const annulleret = resend.kald.filter((k) => /cancel$/.test(k.sti)).map((k) => k.sti);
+  assert.deepEqual(annulleret, ['/emails/00000000-0000-4000-8000-000000000002/cancel'], 'kundens mail, men ikke sikkerhedsmailen');
+});
+
+test('formularen afviser forkerte og fremmede kald uden at bruge penge', async () => {
+  const a = opret();
+  for (const [body, patch, kode, felt] of [
+    [{}, { method: 'GET' }, 405], [{}, { headers: { origin: 'https://ond.dk' } }, 403], [{}, { headers: { 'sec-fetch-site': 'cross-site' } }, 403], [{}, { headers: { host: 'ond.dk', origin: 'https://ond.dk' } }, 403],
+    [{}, { body: '{ikke json' }, 400], [{}, { body: null }, 400], [{ domaene: 'localhost' }, {}, 400, 'domaene'], [{ email: 'ikke-en-mail' }, {}, 400, 'email'], [{ email: 'a@b.dk, c@d.dk' }, {}, 400, 'email'], [{ email: 'a@b.dk\nBcc: x@y.dk' }, {}, 400, 'email'],
+  ]) { const r = await a.kald(body, patch); assert.equal(r.kode, kode, JSON.stringify([body, patch])); assert.equal(r.body.ok, false); assert.equal(r.body.felt, felt); }
+  const robot = await a.kald({ emne: 'køb' }); assert.equal(robot.kode, 202);
+  const ukendt = opret({ slaaOp: async () => { throw Object.assign(new Error(), { code: 'ENOTFOUND' }); } });
+  const r = await ukendt.kald(); assert.equal(r.kode, 400); assert.match(r.body.error, /Vi kan ikke finde salonsaks\.dk/);
+  assert.equal(a.resend.kald.length + a.claude.kald.length + ukendt.resend.kald.length + a.job.length, 0);
+  assert.equal((await opret({ env: { RESEND_API_KEY: '' } }).kald()).kode, 503);
+});
+
+test('der er loft over antal analyser pr. besøgende', async () => {
+  const a = opret({ env: { VERCEL_ENV: 'production', ANALYSE_LIVE: '1' } });
+  const h = { host: 'www.vantastudio.dk', origin: 'https://www.vantastudio.dk' };
+  const koder = [];
+  for (let i = 0; i < 6; i++) koder.push((await a.kald({ email: `k${i}@example.com` }, { headers: h })).kode);
+  assert.deepEqual(koder, [202, 202, 202, 202, 429, 429]);
+  assert.equal((await a.kald({}, { headers: { ...h, 'x-forwarded-for': '198.51.100.7' } })).kode, 202);
+  await a.faerdig();
+});
+
+test('mailen gengiver aldrig HTML fra den analyserede side', async () => {
+  const ond = { ...SIDER, '/': html('Forside', `<h1>&lt;img src=x onerror=alert(1)&gt; Frisør</h1><p>${ORD}</p>`, '<meta name="description" content="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;">') };
+  const svar = structuredClone(GODT_SVAR); svar.vigtigst[0].hvorfor = 'Se <a href="x">her</a> & nu.';
+  const a = opret({ hentImpl: falskHent(ond), claude: falskClaude({ svar }) }); await a.kald(); await a.faerdig();
+  for (const m of a.resend.kald.filter((k) => k.body)) assert.ok(!/<script|<img|onerror=alert\(1\)>|<a href="x"/.test(m.body.html), m.body.subject);
+});
+
+// ---------- "Send nu" og "Stop" ----------
+async function styr() {
+  const a = opret(); await a.kald(); await a.faerdig();
+  const links = [...a.resend.kald[2].body.text.matchAll(/https:\S+analyse-styr\?\S+/g)].map((m) => Object.fromEntries(new URL(m[0]).searchParams));
+  const kald = async (query, method = 'GET', { now = () => NU, resend = falskResend() } = {}) => {
+    const res = { headers: {}, setHeader(k, v) { this.headers[k.toLowerCase()] = v; }, status(k) { this.kode = k; return this; }, send(b) { this.body = b; return this; } };
+    await lavStyrHandler({ env: { RESEND_API_KEY: 're_test' }, now, fetchImpl: resend.fetchImpl, vent: async () => {} })({ method, query, headers: {} }, res);
+    return { res, kald: resend.kald };
+  };
+  return { send: links[0], stop: links[1], kald };
+}
+
+test('et klik på linket viser kun en knap, og først knappen sender eller stopper', async () => {
+  const { send, stop, kald } = await styr();
+  const vist = await kald(send); assert.equal(vist.res.kode, 200); assert.match(vist.res.body, /<form method="post">/); assert.equal(vist.kald.length, 0);
+  assert.match(vist.res.headers['content-security-policy'], /default-src 'none'/); assert.equal(vist.res.headers['cache-control'], 'no-store');
+  const sendt = await kald(send, 'POST'); assert.equal(sendt.res.kode, 200);
+  assert.deepEqual([sendt.kald[0].metode, sendt.kald[0].sti, sendt.kald[0].body], ['PATCH', '/emails/00000000-0000-4000-8000-000000000002', { scheduled_at: new Date(NU + MINUT).toISOString() }]);
+  const stoppet = await kald(stop, 'POST'); assert.deepEqual([stoppet.kald[0].metode, stoppet.kald[0].sti], ['POST', '/emails/00000000-0000-4000-8000-000000000002/cancel']);
+});
+
+test('ændrede og udløbne links virker ikke', async () => {
+  const { send, stop, kald } = await styr();
+  for (const q of [{ ...send, h: 'stop' }, { ...send, id: '00000000-0000-4000-8000-000000000009' }, { ...send, f: String(Number(send.f) + 1) }, { ...send, s: stop.s }, { ...send, s: '' }, { ...send, s: ['x'] }, {}, undefined]) {
+    const r = await kald(q, 'POST'); assert.equal(r.res.kode, 400); assert.equal(r.kald.length, 0);
+  }
+  const sent = await kald(send, 'POST', { now: () => Number(send.f) + 1 }); assert.equal(sent.res.kode, 410); assert.equal(sent.kald.length, 0);
+  const spaerret = await kald(stop, 'POST', { resend: falskResend(() => Response.json({ name: 'restricted_api_key', message: 'x' }, { status: 401 })) });
+  assert.equal(spaerret.res.kode, 502); assert.match(spaerret.res.body, /fuld adgang/);
+});
+
+// ---------- Siderne ----------
+test('formularen står på begge sider med den samme samtykketekst og uden forvalgt felt', () => {
+  for (const fil of ['ydelser/seo-aeo-geo.html', 'indsigter/synlig-i-chatgpt-og-ai-soegning.html']) {
+    const side = fs.readFileSync(new URL(`../${fil}`, import.meta.url), 'utf8');
+    const sektion = /<section class="ending analyse"[\s\S]*?<\/section>/.exec(side)[0];
+    assert.ok(sektion.includes(SAMTYKKE), fil); assert.ok(!/checked/.test(sektion)); assert.ok(!/[–—]/.test(sektion));
+    assert.match(sektion, /href="\/privacy-policy"/); assert.match(sektion, /href="\/kontakt"/); assert.match(sektion, /inden for to timer/);
+    assert.equal(side.split('/assets/analyse.js').length, 2);
+  }
+});

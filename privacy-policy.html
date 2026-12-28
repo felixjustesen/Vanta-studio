@@ -130,7 +130,7 @@
   <p class="lead">Her kan du læse, hvilke oplysninger Vanta Studio behandler, hvorfor, hvor længe – og hvilke rettigheder du har.</p>
   
 </div></section>
-<section class="sec"><div class="wrap"><div class="prose legal rv"><p class="art-meta">Senest opdateret: 22. december 2026</p>
+<section class="sec"><div class="wrap"><div class="prose legal rv"><p class="art-meta">Senest opdateret: 28. december 2026</p>
 <h2 class="serif">1. Dataansvarlig</h2>
 <p>Den dataansvarlige for behandlingen af dine personoplysninger er:</p>
 <p><strong>Vanta Studio</strong> v/ Felix Nylander Justesen<br>E-mail: <a href="mailto:kontakt@vantastudio.dk">kontakt@vantastudio.dk</a></p>
@@ -138,7 +138,7 @@
 
 <h2 class="serif">2. Hvilke oplysninger behandler vi?</h2>
 <h3>Når du udfylder en formular</h3>
-<p>Hjemmesiden har to formularer: forespørgslen «Book en kort, uforpligtende samtale» på forsiden og formularen på <a href="/kontakt">kontaktsiden</a>. Afhængigt af formularen behandles:</p>
+<p>Hjemmesiden har to kontaktformularer: forespørgslen «Book en kort, uforpligtende samtale» på forsiden og formularen på <a href="/kontakt">kontaktsiden</a>. Afhængigt af formularen behandles:</p>
 <ul>
 <li>navn (påkrævet)</li>
 <li>e-mailadresse (påkrævet)</li>
@@ -146,6 +146,8 @@
 <li>telefonnummer (frivilligt – kun relevant, hvis du ønsker at blive ringet op)</li>
 <li>din besked (frivilligt)</li>
 </ul>
+<h3>Når du bestiller en gratis analyse</h3>
+<p>Du skriver adressen på din hjemmeside og din e-mailadresse. Vi gemmer også, hvornår du bestilte analysen, og om du har sagt ja til at få råd og tilbud bagefter. Et program læser derefter op til ti offentlige sider på hjemmesiden. Står der personoplysninger på dem, for eksempel navne på medarbejdere, er de med i den tekst, der bliver analyseret.</p>
 <h3>Når en samtale aftales</h3>
 <p>Det tidspunkt, der aftales, når vi kontakter dig, og eventuelle noter fra samtalen.</p>
 <h3>Når du skriver til os</h3>
@@ -157,11 +159,13 @@
 <h2 class="serif">3. Formål og behandlingsgrundlag</h2>
 <ul>
 <li><strong>At besvare din henvendelse og aftale en samtale med dig.</strong> Grundlaget er, at du selv har bedt om det, og at behandlingen er nødvendig for at tage skridt forud for en eventuel aftale (databeskyttelsesforordningens art. 6, stk. 1, litra b) samt vores legitime interesse i at besvare henvendelser (art. 6, stk. 1, litra f).</li>
+<li><strong>At lave og sende den analyse, du har bestilt.</strong> Grundlaget er, at du selv har bedt om den, og vores legitime interesse i at vise, hvad vi kan hjælpe med (art. 6, stk. 1, litra b og f).</li>
+<li><strong>At sende dig råd og tilbud på e-mail,</strong> hvis du har sagt ja til det, da du bestilte analysen. Grundlaget er dit samtykke (art. 6, stk. 1, litra a). Du kan trække det tilbage når som helst ved at skrive til <a href="mailto:kontakt@vantastudio.dk">kontakt@vantastudio.dk</a>.</li>
 <li><strong>At levere en aftalt ydelse.</strong> Når der er indgået en aftale, behandles oplysningerne for at opfylde den (art. 6, stk. 1, litra b).</li>
 <li><strong>At overholde lovkrav,</strong> fx bogføringsloven, når der er udstedt faktura (art. 6, stk. 1, litra c).</li>
 <li><strong>At drive og beskytte hjemmesiden,</strong> herunder serverlogs og spamfiltrering (art. 6, stk. 1, litra f).</li>
 </ul>
-<p>Vi bruger ikke dine oplysninger til markedsføring, nyhedsbreve, profilering eller automatiske afgørelser, og vi sælger dem ikke.</p>
+<p>Vi bruger kun din e-mail til råd og tilbud, hvis du har sagt ja til det. Vi bruger ikke dine oplysninger til profilering eller automatiske afgørelser, og vi sælger dem ikke.</p>
 
 <h2 class="serif">4. Sådan behandles en henvendelse – trin for trin</h2>
 <ol>
@@ -170,13 +174,22 @@
 <li>Du ser en bekræftelse på hjemmesiden af, at din forespørgsel er sendt. Det er ikke en bekræftet mødeaftale.</li>
 <li>Vi kontakter dig personligt på e-mail eller telefon for at aftale et tidspunkt.</li>
 </ol>
+<h3>Når du bestiller en gratis analyse</h3>
+<ol>
+<li>Adressen på hjemmesiden og din e-mail overføres krypteret til en serverfunktion. De gemmes ikke i en database.</li>
+<li>Funktionen læser hjemmesidens offentlige sider og måler hastigheden med Google PageSpeed Insights.</li>
+<li>Teksten fra siderne og målingerne sendes til AI-tjenesten Claude, som skriver analysen. Din e-mail bliver ikke sendt med.</li>
+<li>Du får analysen på e-mail via Resend. Vi får en kopi sammen med din e-mail og kan stoppe analysen, hvis der er fejl i den.</li>
+</ol>
 
 <h2 class="serif">5. Databehandlere og andre modtagere</h2>
 <p>Vi bruger følgende tjenester til at drive hjemmesiden og modtage henvendelser:</p>
 <ul>
-<li><strong>Vercel Inc.</strong> (USA) – hosting af hjemmesiden og serverfunktionerne, herunder serverlogs.</li>
-<li><strong>Resend</strong> (USA) – afsendelse af e-mails fra formularerne til vores indbakke.</li>
-<li><strong>Neo</strong> – e-mailudbyder for kontakt@vantastudio.dk.</li>
+<li><strong>Vercel Inc.</strong> (USA): hosting af hjemmesiden og serverfunktionerne, herunder serverlogs.</li>
+<li><strong>Resend</strong> (USA): afsendelse af e-mails fra formularerne til vores indbakke og af den analyse, du har bestilt.</li>
+<li><strong>Anthropic</strong> (USA): AI-tjenesten Claude, der skriver analysen ud fra teksten på den hjemmeside, du har oplyst. Anthropic gemmer som udgangspunkt teksten i op til 30 dage og må ikke træne sine modeller på den.</li>
+<li><strong>Google</strong> (USA): PageSpeed Insights, der måler hjemmesidens hastighed. Google får kun adressen på hjemmesiden.</li>
+<li><strong>Neo</strong>: e-mailudbyder for kontakt@vantastudio.dk.</li>
 </ul>
 <p>Hjemmesiden henter desuden billeder og video fra eksterne leveringsnetværk (Amazon CloudFront og images.higgs.ai, og på konceptsiderne også Pexels og Figma). Når din browser henter disse filer, modtager udbyderne din IP-adresse, ligesom det sker ved besøg på andre hjemmesider.</p>
 
@@ -184,7 +197,8 @@
 <p>Nogle af ovennævnte udbydere er etableret i USA. Overførsler sker på grundlag af EU-U.S. Data Privacy Framework, hvor udbyderen er certificeret, og ellers på grundlag af EU-Kommissionens standardkontraktbestemmelser.</p>
 <h2 class="serif">7. Hvor længe opbevarer vi oplysningerne?</h2>
 <ul>
-<li><strong>Henvendelser, der ikke fører til en aftale:</strong> slettes senest 12 måneder efter seneste kontakt.</li>
+<li><strong>Henvendelser og bestilte analyser, der ikke fører til en aftale:</strong> slettes senest 12 måneder efter seneste kontakt.</li>
+<li><strong>E-mail til råd og tilbud:</strong> bruges, indtil du siger fra.</li>
 <li><strong>Kunder:</strong> opbevares, så længe samarbejdet varer, og derefter i op til 3 år af hensyn til eventuelle krav. Bogføringsmateriale opbevares i 5 år fra udgangen af det regnskabsår, det vedrører, jf. bogføringsloven.</li>
 <li><strong>Serverlogs:</strong> opbevares i den periode, hostingudbyderen anvender, typisk kort tid.</li>
 </ul>
@@ -209,7 +223,7 @@
 <p>Du kan også klage til Datatilsynet på <a href="https://www.datatilsynet.dk" rel="noopener">datatilsynet.dk</a>.</p>
 
 <h2 class="serif">10. Sikkerhed</h2>
-<p>Al trafik til hjemmesiden er krypteret (HTTPS). Adgangsnøglen til e-mailtjenesten ligger som en beskyttet miljøvariabel hos hostingudbyderen og ikke i hjemmesidens kode. Formularerne har et skjult spamfilter. Det er kun Felix Nylander Justesen, der har adgang til henvendelserne.</p>
+<p>Al trafik til hjemmesiden er krypteret (HTTPS). Adgangsnøglerne til e-mail- og AI-tjenesten ligger som beskyttede miljøvariabler hos hostingudbyderen og ikke i hjemmesidens kode. Formularerne har et skjult spamfilter. Det er kun Felix Nylander Justesen, der har adgang til henvendelserne og bestillingerne.</p>
 
 <h2 class="serif">11. Ændringer</h2>
 <p>Vi opdaterer denne privatlivspolitik, hvis behandlingen ændrer sig, fx hvis nye tjenester tages i brug. Datoen øverst viser, hvornår den senest er ændret.</p>

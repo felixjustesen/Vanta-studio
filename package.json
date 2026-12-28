@@ -1,5 +1,11 @@
 {
   "name": "vanta-studio",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "@vercel/functions": "4.0.8",
+    "cheerio": "1.2.0",
+    "zod": "4.6.7"
+  }
 }

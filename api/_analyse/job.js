@@ -1,0 +1,86 @@
+// Forløbet fra bestilling til mail:
+//   1. læs hjemmesiden og mål hastigheden   2. lad Claude skrive   3. efterprøv svaret
+//   4. læg kundens mail i kø                5. send den til Vanta Studio, som kan stoppe den
+import { skrivAnalyse, AiFejl } from "./ai.js";
+import { laesHjemmeside } from "./crawl.js";
+import { byggFakta } from "./fakta.js";
+import { kontroller } from "./kontrol.js";
+import { fejlmail, godkendelsesmail, INTERN, kundemail, sikkerhedsmail } from "./mail.js";
+import { maalHastighed } from "./pagespeed.js";
+import { styrLink } from "./signatur.js";
+import { MINUT } from "./tid.js";
+
+const SENDES_FOER_FRIST = 10 * MINUT;
+const SIKKERHED_EFTER = 15 * MINUT;
+
+class Stop extends Error {
+  constructor(grund, fakta) { super(grund); this.fakta = fakta; }
+}
+
+/** Kører kun rigtigt i produktion, og kun når ANALYSE_LIVE er slået til. Ellers får kunden aldrig en mail. */
+export const erLive = (env) => env.VERCEL_ENV === "production" && env.ANALYSE_LIVE === "1";
+
+export function lavJob({ env, resend, klient, hent, fetchImpl, now = Date.now, log = console.error }) {
+  const test = !erLive(env);
+  const fra = env.RESEND_FROM || "Vanta Studio <kontakt@mail.vantastudio.dk>";
+  const internt = (lead, mail, rest) => resend.send({ from: fra, to: [INTERN], reply_to: lead.email, ...mail, ...rest });
+
+  /** Lægger en besked i kø til Vanta Studio, som kun bliver sendt, hvis jobbet går i stå. */
+  async function sikr(lead) {
+    const mail = sikkerhedsmail({ test, domaene: lead.vist, lead, frist: lead.frist });
+    return (await internt(lead, mail, { sendes: now() + SIKKERHED_EFTER, idempotens: `analyse/${lead.ref}/sikkerhed` })).id;
+  }
+
+  async function lav(lead) {
+    const [laest, hastighed] = await Promise.all([
+      laesHjemmeside(lead.domaene, { hent }),
+      maalHastighed(`https://${lead.domaene}/`, { noegle: env.PAGESPEED_API_KEY, fetchImpl }),
+    ]);
+    if (!laest.ok) throw new Stop(laest.grund);
+    const nu = now();
+    const fakta = byggFakta({ laest, hastighed, nu });
+
+    let skrevet;
+    try { skrevet = await skrivAnalyse({ laest, fakta, nu, klient }); }
+    catch (fejl) { throw fejl instanceof AiFejl ? new Stop(fejl.message, fakta) : fejl; }
+    const { ok, analyse, fjernet } = kontroller({ analyse: skrevet.analyse, fakta, laest, nu });
+    if (!ok) throw new Stop("Claude skrev for lidt, som kunne bekræftes af målingerne.", fakta);
+
+    const data = { test, lead, laest, fakta, analyse, nu };
+    const sendes = Math.max(lead.frist - SENDES_FOER_FRIST, now() + MINUT);
+    const { id } = await resend.send({
+      from: fra, to: [test ? INTERN : lead.email], reply_to: INTERN,
+      ...kundemail(data), sendes, idempotens: `analyse/${lead.ref}/kunde`,
+    });
+    const links = Object.fromEntries(["send", "stop"].map((handling) => [handling, styrLink({ base: lead.base, hemmelighed: env.RESEND_API_KEY, handling, id, frist: lead.frist })]));
+    try {
+      await internt(lead, godkendelsesmail({ ...data, frist: lead.frist, sendes, links, hastighed, dollar: skrevet.dollar, fjernet }), { idempotens: `analyse/${lead.ref}/godkend` });
+    } catch (fejl) {
+      // Vanta Studio skal kunne nå at stoppe mailen. Kan de ikke få besked, bliver den ikke sendt.
+      await resend.annuller(id);
+      throw fejl;
+    }
+  }
+
+  async function koer(lead, sikkerhedId) {
+    let klaret = false;
+    try {
+      await lav(lead);
+      klaret = true;
+    } catch (fejl) {
+      log("Analyse", lead.ref, fejl instanceof Stop ? "stoppet" : fejl?.name, fejl instanceof Stop ? "" : fejl?.message);
+      const grund = fejl instanceof Stop ? fejl.message : "Der skete en uventet fejl. Se loggen i Vercel.";
+      try {
+        await internt(lead, fejlmail({ test, domaene: lead.vist, lead, frist: lead.frist, grund, fakta: fejl.fakta }), { idempotens: `analyse/${lead.ref}/fejl` });
+        klaret = true;
+      } catch (e) { log("Analyse", lead.ref, "fejlmail", e?.message); }
+    }
+    // Sikkerhedsmailen bliver liggende, hvis ingen anden besked nåede frem
+    if (klaret && sikkerhedId) {
+      try { await resend.annuller(sikkerhedId); } catch (e) { log("Analyse", lead.ref, "annuller", e?.message); }
+    }
+    return klaret;
+  }
+
+  return { sikr, koer, test };
+}
