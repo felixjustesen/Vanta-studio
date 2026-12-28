@@ -25,9 +25,9 @@ const BLOK = {
   h2: ({ t }) => [`<h2 style="margin:34px 0 14px;padding-top:26px;border-top:1px solid #ddd;${SERIF}font-size:23px;line-height:1.25;color:#111">${esc(t)}</h2>`, `\n${t}\n${"-".repeat(Math.min(t.length, 60))}`],
   p: ({ t }) => [p(esc(t).replace(/\n/g, "<br>")), t],
   smaat: ({ t }) => [p(esc(t), "font-size:14px;color:#666;"), t],
-  raad: ({ nr, overskrift, hvorfor, saadan, maalt }) => [
-    `<h3 style="margin:0 0 6px;${SANS}font-size:17px;line-height:1.4;font-weight:bold;color:#111">${nr}. ${esc(overskrift)}</h3>${p(esc(hvorfor), "margin-bottom:8px;")}${p(`<b>Sådan:</b> ${esc(saadan)}`, "margin-bottom:8px;")}<p style="margin:0 0 24px;padding-left:12px;border-left:2px solid #ccc;${SANS}font-size:14px;line-height:1.55;color:#555">${maalt.map((m) => `Målt: ${esc(m)}`).join("<br>")}</p>`,
-    `${nr}. ${overskrift}\n${hvorfor}\nSådan: ${saadan}\n${maalt.map((m) => `Målt: ${m}`).join("\n")}\n`],
+  raad: ({ nr, overskrift, hvorfor, saadan, grundlag }) => [
+    `<h3 style="margin:0 0 6px;${SANS}font-size:17px;line-height:1.4;font-weight:bold;color:#111">${nr}. ${esc(overskrift)}</h3>${p(esc(hvorfor), "margin-bottom:8px;")}${p(`<b>Sådan:</b> ${esc(saadan)}`, "margin-bottom:8px;")}<p style="margin:0 0 24px;padding-left:12px;border-left:2px solid #ccc;${SANS}font-size:14px;line-height:1.55;color:#555">${grundlag.map(esc).join("<br>")}</p>`,
+    `${nr}. ${overskrift}\n${hvorfor}\nSådan: ${saadan}\n${grundlag.join("\n")}\n`],
   par: ({ navn, vaerdi, tekst }) => [
     p(`<b>${esc(navn)}:</b> ${esc(vaerdi)}${tekst ? `<br>${esc(tekst)}` : ""}`, "margin-bottom:12px;"),
     `${navn}: ${vaerdi}${tekst ? `\n${tekst}` : ""}`],
@@ -61,9 +61,12 @@ function kundeblokke({ analyse, fakta, laest, nu }) {
     { type: "h1", t: `Din analyse af ${laest.domaene}` },
     { type: "p", t: "Hej" },
     { type: "p", t: analyse.indledning },
-    { type: "smaat", t: `Vi læste ${n === 1 ? "forsiden" : `${n} sider`} den ${datoTekst(nu)} kl. ${klokken(nu)}. Under hvert råd kan du se, hvad vi målte.` },
+    { type: "smaat", t: `Vi læste ${n === 1 ? "forsiden" : `${n} sider`} den ${datoTekst(nu)} kl. ${klokken(nu)}. Under hvert råd kan du se, hvad vi bygger det på.` },
     { type: "h2", t: "Det ville vi rette først" },
-    ...vigtigst.map((r, i) => ({ type: "raad", nr: i + 1, ...r, maalt: r.fakta.slice(0, 3).map((id) => maalt.get(id)) })),
+    ...vigtigst.map((r, i) => ({ type: "raad", nr: i + 1, ...r, grundlag: [
+      ...(r.citat ? [`Set på ${r.citat.sti === "/" ? "forsiden" : r.citat.sti}: "${r.citat.tekst}"`] : []),
+      ...r.fakta.slice(0, r.citat ? 2 : 3).map((id) => `Målt: ${maalt.get(id)}`),
+    ] })),
     ...(forside.titel || forside.beskrivelse ? [
       { type: "h2", t: "Forslag til forsiden i Google" },
       { type: "p", t: "Titel og beskrivelse er det, kunderne ser i søgeresultatet. Du kan bruge forslaget, som det er, eller rette det til." },

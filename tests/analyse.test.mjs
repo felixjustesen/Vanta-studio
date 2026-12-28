@@ -52,8 +52,8 @@ function falskResend(eget = () => null) {
 const GODT_SVAR = {
   indledning: 'Salon Saks er en frisør i Odense. Det vigtigste er at give forsiden en rigtig titel.',
   vigtigst: [
-    { overskrift: 'Giv forsiden en rigtig titel', hvorfor: 'Titlen er det første, kunden ser i Google.', saadan: 'Skriv ydelse, by og navn i titlen på forsiden.', fakta: ['F4'] },
-    { overskrift: 'Skriv beskrivelser til siderne', hvorfor: 'Ellers vælger Google selv en tekst.', saadan: 'Skriv to sætninger til hver side.', fakta: ['F6'] },
+    { overskrift: 'Giv forsiden en rigtig titel', hvorfor: 'Titlen er det første, kunden ser i Google.', saadan: 'Skriv ydelse, by og navn i titlen på forsiden.', fakta: ['F4'], citat: { sti: '', tekst: '' } },
+    { overskrift: 'Skriv beskrivelser til siderne', hvorfor: 'Ellers vælger Google selv en tekst.', saadan: 'Skriv to sætninger til hver side.', fakta: ['F6'], citat: { sti: '', tekst: '' } },
   ],
   forside: { titel: 'Frisør i Odense til herrer og damer | Salon Saks', beskrivelse: '' },
   omraader: [
@@ -82,10 +82,11 @@ function falskClaude({ svar = GODT_SVAR, stop = 'end_turn', status = 200, fejl }
 function opret({ env = {}, resend = falskResend(), claude = falskClaude(), hentImpl = falskHent(), ...andet } = {}) {
   const job = [];
   const logs = [];
+  const noter = [];
   const handler = lavAnalyseHandler({
     env: { RESEND_API_KEY: 're_test', ANTHROPIC_API_KEY: 'sk-test', VERCEL: '1', VERCEL_ENV: 'preview', ...env },
     now: () => NU, waitUntil: (p) => job.push(p), fetchImpl: resend.fetchImpl, klient: claude.klient, hent: hentImpl,
-    slaaOp: async () => ({ address: '93.184.216.34' }), vent: async () => {}, log: (...a) => logs.push(a.join(' ')), ...andet,
+    slaaOp: async () => ({ address: '93.184.216.34' }), vent: async () => {}, log: (...a) => logs.push(a.join(' ')), noter: (t) => noter.push(t), ...andet,
   });
   const kald = async (body = {}, patch = {}) => {
     const vaert = 'vanta-studio-git-analyse-test-felixs-projects-44bd69d7.vercel.app';
@@ -93,7 +94,7 @@ function opret({ env = {}, resend = falskResend(), claude = falskClaude(), hentI
     await handler({ method: 'POST', headers: { host: vaert, origin: `https://${vaert}`, 'sec-fetch-site': 'same-origin', ...patch.headers }, socket: { remoteAddress: '192.0.2.1' }, body: { domaene: 'salonsaks.dk', email: KUNDE, ...body }, ...Object.fromEntries(Object.entries(patch).filter(([k]) => k !== 'headers')) }, res);
     return res;
   };
-  return { kald, job, logs, resend, claude, faerdig: () => Promise.all(job) };
+  return { kald, job, logs, noter, resend, claude, faerdig: () => Promise.all(job) };
 }
 
 // ---------- Domæner og adresser ----------
@@ -164,7 +165,7 @@ test('målingerne passer med siden', async () => {
   har(/^3 af 3 billeder mangler en billedtekst/, 'problem');
   har(/^Google giver mobiludgaven 41 ud af 100 for hastighed.* 5,2 sekunder/, 'problem');
   har(/^Vi fandt ingen strukturerede data/, 'problem');
-  har(/^Telefonnummeret står på siden, men kunden kan ikke trykke/, 'problem');
+  har(/^Telefonnummeret står på siden, men er ikke lavet som et link/, 'problem');
   har(/^Der er en kontaktformular med 3 felter på \/kontakt/, 'info');
   har(/^Der står priser på 1 af 4 sider \(\/priser\)/, 'info');
   har(/^Der står stadig 2021 ved copyright/, 'problem');
@@ -407,4 +408,63 @@ test('en titel, der kun er lidt for lang, bliver ikke fremstillet som et problem
   assert.doesNotMatch(med('a'.repeat(63)).tekst, /plads/);
   assert.equal(med('a'.repeat(80)).status, 'problem');
   assert.match(med('a'.repeat(80)).tekst, /omkring 60/);
+});
+
+test('webhotellets standardside bliver ikke analyseret', async () => {
+  for (const [titel, tekst] of [['Hosted By One.com | Webhosting made simple', 'This website is under construction. Come back soon.'], ['firma.dk', 'Domænet er parkeret hos os.'], ['Index of /', 'Name Last modified Size']]) {
+    const r = await laesHjemmeside('salonsaks.dk', { hent: falskHent({ '/': html(titel, `<p>${tekst} ${'Find your own domain easily. '.repeat(15)}</p>`) }) });
+    assert.equal(r.ok, false, titel); assert.match(r.grund, /standardside/);
+  }
+  const rigtig = await laesHjemmeside('salonsaks.dk', { hent: falskHent({ '/': html('Tømrer i Vejle', `<p>Ny webshop coming soon. ${'Vi bygger tage og terrasser i hele Vejle. '.repeat(30)}</p>`) }) });
+  assert.equal(rigtig.ok, true);
+});
+
+test('glemte eksempelsider bliver en måling, men tæller ikke med som sider', async () => {
+  const sider = (tekst) => ({ ...SIDER, '/': SIDER['/'].replace('</body>', '<a href="/hello-world/">x</a><a href="/index.html">x</a><a href="/tak-for-booking">x</a><a href="/vare-tag/voks/">x</a></body>'),
+    '/hello-world/': html('Hello world!', `<p>${tekst}</p>`), '/index.html': SIDER['/'], '/tak-for-booking': html('Tak', '<p>Tak</p>'), '/vare-tag/voks/': html('Voks', '<p>Voks</p>') });
+  const data = await grundlag(sider('Welcome to WordPress. This is your first post.'));
+  assert.deepEqual(data.laest.eksempelsider, ['/hello-world/']);
+  assert.ok(data.fakta.some((f) => f.status === 'problem' && /Eksempeltekst fra WordPress ligger stadig på \/hello-world\//.test(f.tekst)));
+  assert.ok(!data.laest.sider.some((s) => /hello|index|tak-for|vare-tag/.test(s.sti)));
+  assert.deepEqual((await grundlag(sider('Vores egen historie om salonen.'))).laest.eksempelsider, []);
+});
+
+test('testudgaven skriver resultatet i loggen uden kundens mail, og den rigtige udgave gør ikke', async () => {
+  const a = opret(); await a.kald(); await a.faerdig();
+  const samlet = JSON.parse(a.noter.map((t) => t.replace(/^Analyse \w+ resultat \d+: /, '')).join(''));
+  assert.equal(samlet.domaene, 'salonsaks.dk'); assert.ok(samlet.fakta.length > 5); assert.ok(samlet.raa.vigtigst.length);
+  assert.ok(!a.noter.join('').includes(KUNDE));
+  const live = opret({ env: { VERCEL_ENV: 'production', ANALYSE_LIVE: '1' } }); await live.kald(undefined, { headers: { host: 'www.vantastudio.dk', origin: 'https://www.vantastudio.dk' } }); await live.faerdig();
+  assert.equal(live.resend.kald.filter((k) => k.sti === '/emails').length, 3);
+  assert.deepEqual(live.noter, []);
+});
+
+const laes = (krop, titel = 'x') => laesSide({ status: 200, url: 'https://x.dk/', headers: { 'content-type': 'text/html; charset=utf-8' }, krop: Buffer.from(html(titel, krop)) });
+test('danske priser bliver genkendt, og en tom kurv gør ikke', () => {
+  for (const t of ['Dameklip 399,-', 'Farve fra 1.295,00 kr.', 'Kr. 450', '540 kr', '2 000 kroner', '349 DKK']) assert.equal(laes(`<p>${t} ${ORD}</p>`).priser, true, t);
+  for (const t of ['0,00 kr. 0 Kurv', 'Åbent 9-17', 'Siden 1998', 'Ring 98 12 48 60', '0-17 09.30']) assert.equal(laes(`<p>${t} ${ORD}</p>`).priser, false, t);
+});
+
+test('opfordringer og gentagne overskrifter tæller ikke som kundespørgsmål', () => {
+  assert.deepEqual(laes('<h2>Skal vi se på din opgave?</h2><h2>Har du brug for hjælp?</h2><h2>Hvad koster et nyt tag?</h2><h3>Er træ bedre end metal?</h3>').spoergsmaal, ['Hvad koster et nyt tag?', 'Er træ bedre end metal?']);
+  assert.match(laes(`<main><a href="/a">Book bord</a><a href="/b">Overnatning</a><p>Se <a href="/c">her</a>. ${ORD}</p></main>`).tekst, /^Book bord Overnatning\n?Se her\./);
+});
+
+test('en intetsigende titel er et problem', async () => {
+  const data = await grundlag();
+  const status = (titel) => byggFakta({ ...data, hastighed: null, laest: { ...data.laest, sider: data.laest.sider.map((s, i) => (i ? s : { ...s, titel })) } }).find((f) => f.tekst.startsWith('Forsidens titel'));
+  for (const t of ['Velkommen - salonsaks.dk', 'Forside | salonsaks.dk', 'salonsaks.dk']) { assert.equal(status(t).status, 'problem', t); assert.match(status(t).tekst, /siger ikke, hvad virksomheden laver/); }
+  assert.equal(status('Seest Fysioterapi').status, 'info');
+});
+
+test('et råd må bygge på et citat, men kun hvis det står ordret på siden', async () => {
+  const data = await grundlag();
+  const proev = (citat, fakta = []) => kontroller({ ...data, analyse: { ...structuredClone(GODT_SVAR), vigtigst: [{ overskrift: 'Ret siden', hvorfor: 'Den er gammel.', saadan: 'Skriv en ny.', fakta, citat }] } });
+  const god = proev({ sti: '/priser/', tekst: '“Klipning  fra 349 kr.”' });
+  assert.equal(god.ok, true); assert.deepEqual(god.analyse.vigtigst[0].citat, { sti: '/priser', tekst: 'Klipning fra 349 kr.' });
+  assert.equal(proev({ sti: '/kontakt', tekst: 'Klipning fra 349 kr.' }).analyse.vigtigst[0].citat.sti, '/priser', 'den rigtige side bliver vist');
+  const falsk = proev({ sti: '/priser', tekst: 'Klipning fra 99 kr.' });
+  assert.equal(falsk.ok, false); assert.match(falsk.fjernet[0].grund, /står ikke på siden/);
+  const medMaaling = proev({ sti: '/priser', tekst: 'Klipning fra 99 kr.' }, [data.fakta[0].id]);
+  assert.equal(medMaaling.ok, true); assert.equal(medMaaling.analyse.vigtigst[0].citat, null);
 });

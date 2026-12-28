@@ -31,7 +31,7 @@ const erMail = (s) => s.length <= 200 && /^[^\s@<>"',;:\\()[\]]+@[^\s@<>"',;:\\(
 
 export function lavAnalyseHandler({
   env = process.env, now = Date.now, waitUntil = vercelVent, fetchImpl = (...a) => fetch(...a),
-  hent = standardHent, klient, slaaOp = (h) => dns.lookup(h), vent, log = console.error,
+  hent = standardHent, klient, slaaOp = (h) => dns.lookup(h), vent, log = console.error, noter = console.log,
 } = {}) {
   // Tællerne gælder kun for den enkelte serverinstans. Det rigtige loft er
   // forbrugsgrænsen i Claude Console og en regel i Vercels firewall.
@@ -105,7 +105,7 @@ export function lavAnalyseHandler({
       opfoelgning, samtykketekst: opfoelgning ? SAMTYKKE : "",
     };
     const resend = lavResend({ noegle: env.RESEND_API_KEY, fetchImpl, ...(vent ? { vent } : {}) });
-    const job = lavJob({ env, resend, klient: klient || lavKlient(env.ANTHROPIC_API_KEY), hent, fetchImpl, now, log });
+    const job = lavJob({ env, resend, klient: klient || lavKlient(env.ANTHROPIC_API_KEY), hent, fetchImpl, now, log, noter });
 
     igang.set(bestilling, frist);
     let sikkerhedId;

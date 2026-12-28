@@ -8,7 +8,15 @@ import { antalOrd, laesSide } from "./side.js";
 
 const MIN_ORD = 60; // Færre ord end det giver ikke en brugbar analyse
 const FIL = /\.(pdf|jpe?g|png|gif|webp|avif|svg|ico|zip|docx?|xlsx?|pptx?|mp[34]|mov|webm|xml|json|txt|css|js|ics|rss)$/i;
-const SPRING = /\/(wp-admin|wp-login|wp-json|cart|kurv|indkoebskurv|checkout|kasse|login|log-ind|logind|min-konto|mit-?konto|konto|account|feed|tags?|author|forfatter|soeg|search|cdn-cgi)(\/|$|\.)|\/page\/\d+/i;
+const SPRING = /\/(wp-admin|wp-login|wp-json|cart|kurv|indkoebskurv|checkout|kasse|ordre(-[^/]*)?|order(-[^/]*)?|dt_slideshow|login|log-ind|logind|min-konto|mit-?konto|konto|account|feed|tags?|vare-tag|produkt-tag|product-tag|uncategorized|ikke-kategoriseret|author|forfatter|soeg|search|cdn-cgi|tak(-for[^/]*)?|thank-you)(\/|$|\.)|\/page\/\d+|^\/(index|default|home)\.\w+$/i;
+// En enkelt vare i en webshop, for eksempel /vare/blaa-krukke
+export const VARE = /\/(vare|varer|produkt|produkter|product|products)\/[^/]+\/?$/i;
+// WordPress lægger selv to eksempelsider ind, og de bliver tit glemt
+const EKSEMPEL = /\/(sample-page|hello-world|eksempel-side|eksempelside|hej-verden)\/?$/i;
+const EKSEMPELTEKST = /Welcome to WordPress|Velkommen til WordPress|This is an example page|Dette er (en eksempelside|et eksempel på en side)/i;
+// Webhotellets egen side på et domæne, der ikke er taget i brug
+const STANDARDSIDE = /hosted by one\.com|webhosting made simple|(domain|domænet|domæne) (is|er) (parked|parkeret)|parked domain|(domain|domænet) (is|er|may be) (for sale|til salg)|index of \/|welcome to nginx|apache2? .{0,20}default page|website is under construction|siden er under (opbygning|konstruktion)|coming soon/i;
+const MAX_ORD_STANDARDSIDE = 150;
 const SPROG = /^\/(da|dk|en|eng|uk|de|sv|se|no|nb|fr|es|nl|pl|fi|it)([-_][a-z]{2})?(?=\/|$)/i;
 const JURA = /(cookie|privatliv|persondata|privacy|gdpr|handelsbetingelser|handelsvilk|betingelser|vilkaar|vilk%C3%A5r|terms)/i;
 const VIGTIG = /(kontakt|contact|om-?(os|mig|virksomheden)?$|about|pris|price|ydelse|service|behandling|produkt|losning|loesning|l%C3%B8sning|booking|book-|bestil|menu|menukort|reference|case|projekt|galleri|faq|spoergsmaal|afdeling|team)/i;
@@ -45,12 +53,14 @@ async function findSitemap(h, origin, robots) {
     try { svar = await h(adresse, { timeoutMs: 8_000, accept: "application/xml,text/xml,*/*;q=0.5" }); } catch { continue; }
     if (svar.status !== 200 || erHtml(svar)) continue;
     let adresser = locs(svar.krop);
+    let flere = false;
     if (/<sitemapindex/i.test(svar.krop.subarray(0, 2000).toString("latin1"))) {
       const boern = adresser.sort((a, b) => Number(/page|side/i.test(b)) - Number(/page|side/i.test(a))).slice(0, 4);
+      flere = boern.length < adresser.length;
       const indhold = await Promise.allSettled(boern.map((b) => h(b, { timeoutMs: 8_000 })));
       adresser = indhold.flatMap((r) => (r.status === "fulfilled" && r.value.status === 200 ? locs(r.value.krop) : []));
     }
-    if (adresser.length) return { adresse: svar.url, adresser };
+    if (adresser.length) return { adresse: svar.url, adresser, flere };
   }
   return null;
 }
@@ -66,7 +76,7 @@ export function vaelgUndersider({ forside, sitemap, robots, antal }) {
     if (!/^https?:$/.test(url.protocol) || udenWww(url.hostname) !== udenWww(start.hostname) || url.port) return;
     const sti = url.pathname.replace(/\/+$/, "") || "/";
     if (sti === (start.pathname.replace(/\/+$/, "") || "/") || sti === "/" || url.search) return;
-    if (FIL.test(sti) || SPRING.test(sti) || (sprogmappe(sti) && sprogmappe(sti) !== sprog) || !erTilladt(robots, ROBOTNAVN, url.pathname)) return;
+    if (FIL.test(sti) || SPRING.test(sti) || EKSEMPEL.test(sti) || (sprogmappe(sti) && sprogmappe(sti) !== sprog) || !erTilladt(robots, ROBOTNAVN, url.pathname)) return;
     const dybde = sti.split("/").length - 2;
     const vaegt = point + (VIGTIG.test(sti) ? 30 : 0) - (JURA.test(sti) ? 80 : 0) - dybde * 8 - Math.min(raekke, 40) / 10;
     const noegle = sti.toLowerCase();
@@ -74,7 +84,12 @@ export function vaelgUndersider({ forside, sitemap, robots, antal }) {
   };
   forside.links.forEach((l, i) => tilfoej(l.url, l.iMenu ? 40 : 20, i));
   (sitemap?.adresser || []).forEach((a, i) => { try { tilfoej(new URL(a), 0, i); } catch { /* ugyldig adresse */ } });
-  return [...kandidater.values()].sort((a, b) => b.vaegt - a.vaegt).slice(0, antal).map((k) => k.url);
+  const bedste = [...kandidater.values()].sort((a, b) => b.vaegt - a.vaegt);
+  const valgt = bedste.slice(0, antal);
+  // I en webshop skal mindst én vare med, for det er tit den side, kunden lander på fra Google
+  const vare = bedste.find((k) => VARE.test(new URL(k.url).pathname));
+  if (vare && !valgt.includes(vare)) valgt.splice(-1, 1, vare);
+  return valgt.map((k) => k.url);
 }
 
 async function parallelt(opgaver, bredde, arbejde) {
@@ -114,6 +129,9 @@ export async function laesHjemmeside(domaene, { hent = standardHent, maxSider = 
   if (erProfil(slut.hostname)) return { ok: false, grund: `Domænet sender videre til ${visDomaene(slut.hostname)}, så der er ingen hjemmeside at analysere.` };
   if (!erHtml(svar)) return { ok: false, grund: "Domænet viser ikke en almindelig hjemmeside." };
   const forside = laesSide(svar);
+  if (forside.ord < MAX_ORD_STANDARDSIDE && STANDARDSIDE.test(`${forside.titel}\n${forside.tekst}`)) {
+    return { ok: false, grund: "Domænet viser kun webhotellets standardside eller en side under opbygning." };
+  }
 
   // 2. robots.txt, sitemap og de andre udgaver af adressen
   const [robotsSvar, ...varianter] = await Promise.allSettled([
@@ -136,19 +154,31 @@ export async function laesHjemmeside(domaene, { hent = standardHent, maxSider = 
 
   // 3. Undersiderne
   const adresser = vaelgUndersider({ forside, sitemap, robots, antal: maxSider - 1 });
-  const hentet = await parallelt(adresser, 3, async (adresse) => {
+  const eksempler = [...new Set([...forside.links.map((l) => l.url.href), ...(sitemap?.adresser || [])].filter((a) => {
+    try { const u = new URL(a); return EKSEMPEL.test(u.pathname) && udenWww(u.hostname) === udenWww(slut.hostname) && erTilladt(robots, ROBOTNAVN, u.pathname); } catch { return false; }
+  }))].slice(0, 2);
+  const [hentet, eksempelsider] = await Promise.all([parallelt(adresser, 3, async (adresse) => {
     try {
       const s = await h(adresse);
       if (s.status >= 400) return { doed: true, sti: new URL(adresse).pathname, status: s.status };
       return erHtml(s) && udenWww(new URL(s.url).hostname) === udenWww(slut.hostname) ? laesSide(s) : null;
     } catch { return null; }
-  });
+  }), parallelt(eksempler, 2, async (adresse) => {
+    try {
+      const s = await h(adresse);
+      if (s.status !== 200 || !erHtml(s)) return null;
+      const side = laesSide(s);
+      return !side.noindex && EKSEMPELTEKST.test(side.tekst) ? side.sti : null;
+    } catch { return null; }
+  })]);
   const set = new Set([forside.url]);
   const sider = [forside];
   const doede = [];
   for (const s of hentet) {
     if (!s) continue;
     if (s.doed) { if ([404, 410].includes(s.status)) doede.push(s); continue; }
+    // Forsiden ligger tit også på en anden adresse, for eksempel /forside
+    if (s.titel === forside.titel && s.tekst === forside.tekst) continue;
     if (!set.has(s.url)) { set.add(s.url); sider.push(s); }
   }
 
@@ -166,7 +196,7 @@ export async function laesHjemmeside(domaene, { hent = standardHent, maxSider = 
     udenHttps: variant(varianter[0]),
     andenVaert: harWww ? { navn: slut.hostname.startsWith("www.") ? udenWww(slut.hostname) : `www.${slut.hostname}`, ...variant(varianter[1]) } : null,
     robots, robotsFindes,
-    sitemap: sitemap ? { adresse: sitemap.adresse, antal: sitemap.adresser.length } : null,
-    sider, doede,
+    sitemap: sitemap ? { adresse: sitemap.adresse, antal: sitemap.adresser.length, flere: sitemap.flere } : null,
+    sider, doede, eksempelsider: eksempelsider.filter(Boolean),
   };
 }

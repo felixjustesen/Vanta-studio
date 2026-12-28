@@ -20,7 +20,7 @@ class Stop extends Error {
 /** Kører kun rigtigt i produktion, og kun når ANALYSE_LIVE er slået til. Ellers får kunden aldrig en mail. */
 export const erLive = (env) => env.VERCEL_ENV === "production" && env.ANALYSE_LIVE === "1";
 
-export function lavJob({ env, resend, klient, hent, fetchImpl, now = Date.now, log = console.error }) {
+export function lavJob({ env, resend, klient, hent, fetchImpl, now = Date.now, log = console.error, noter = console.log }) {
   const test = !erLive(env);
   const fra = env.RESEND_FROM || "Vanta Studio <kontakt@mail.vantastudio.dk>";
   const internt = (lead, mail, rest) => resend.send({ from: fra, to: [INTERN], reply_to: lead.email, ...mail, ...rest });
@@ -44,6 +44,11 @@ export function lavJob({ env, resend, klient, hent, fetchImpl, now = Date.now, l
     try { skrevet = await skrivAnalyse({ laest, fakta, nu, klient }); }
     catch (fejl) { throw fejl instanceof AiFejl ? new Stop(fejl.message, fakta) : fejl; }
     const { ok, analyse, fjernet } = kontroller({ analyse: skrevet.analyse, fakta, laest, nu });
+    // Kun i testudgaven: hele resultatet i loggen, så analysen kan holdes op mod siden. Kundens mail er ikke med.
+    if (test) {
+      const alt = JSON.stringify({ domaene: laest.domaene, sekunder: Math.round((now() - lead.bestilt) / 1000), dollar: skrevet.dollar, sider: laest.sider.map((s) => s.sti), fakta, raa: skrevet.analyse, fjernet });
+      for (let i = 0; i * 3_000 < alt.length; i++) noter(`Analyse ${lead.ref} resultat ${i + 1}: ${alt.slice(i * 3_000, (i + 1) * 3_000)}`);
+    }
     if (!ok) throw new Stop("Claude skrev for lidt, som kunne bekræftes af målingerne.", fakta);
 
     const data = { test, lead, laest, fakta, analyse, nu };

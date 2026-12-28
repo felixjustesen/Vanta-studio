@@ -19,6 +19,10 @@ export const Analyse = z.object({
     hvorfor: z.string().describe("1 til 2 sætninger om, hvad det betyder for virksomheden"),
     saadan: z.string().describe("1 til 3 sætninger om, hvad der konkret skal gøres og hvor"),
     fakta,
+    citat: z.object({
+      sti: z.string().describe("Siden, uddraget står på, for eksempel /priser. Tom, når der ikke er et citat"),
+      tekst: z.string().describe("Ordret uddrag på 2 til 15 ord, som viser det, rådet handler om. Tomt, når målingen er nok"),
+    }),
   })).describe("1 til 3 råd, det vigtigste først"),
   forside: z.object({
     titel: z.string().describe("Forslag til ny titel til forsiden, højst 58 tegn, med ydelse, eventuelt sted og firmanavn"),
@@ -47,8 +51,10 @@ Det får du
 - Tekst fra de sider, programmet har læst. Du kan ikke se billeder, farver eller layout, så skriv ikke om udseendet.
 
 Sådan vælger du
+- Tænk først over, hvad en kunde til netop den slags virksomhed skal vide, før de tager kontakt eller køber, og se, om siderne svarer på det. Hos en håndværker er det for eksempel opgaver, område, referencer og prisniveau. Hos en klinik er det, hvad der behandles, pris og tilskud. Hos en restaurant er det menu, pris, åbningstider og bord. I en webshop er det varen, levering og retur.
+- Se også efter indhold, der er forældet i forhold til dagens dato, for eksempel en gammel menu, en sæson eller et tilbud, der er slut.
 - Vælg de råd, der betyder mest for, om virksomheden bliver fundet og får henvendelser. Noget, der holder hele siden ude af Google, kommer før alt andet. Derefter kommer det, der rammer forsiden eller mange sider. Småting kommer sidst eller slet ikke.
-- Byg hvert råd på mindst én måling, og skriv dens id i feltet fakta. Målingen bliver vist ordret under rådet i mailen, så gentag den ikke, og skriv ikke selv tal.
+- Byg hvert råd på mindst én måling eller et ordret citat fra en af siderne. Skriv målingens id i feltet fakta og uddraget i feltet citat, præcis som det står. Et program slår citatet op og fjerner rådet, hvis det ikke findes. Begge dele bliver vist under rådet i mailen, så gentag dem ikke, og skriv ikke selv tal.
 - Et råd skal rette noget, der er galt eller mangler. En måling med status godt er ikke et problem. En titel eller beskrivelse, der kun er lidt for lang, er en småting og aldrig det første råd.
 - Find ikke på problemer for at fylde listen. Er siden god, så sig det, og giv færre råd.
 - Læs hele teksten fra en side, før du skriver, at den mangler noget. Svarer siden allerede på det, så foreslå det ikke. Er teksten afkortet, så skriv ikke, at noget mangler på den side.
@@ -86,11 +92,13 @@ export function lavOpgave({ laest, fakta: maalinger, nu, noegle = randomBytes(4)
     `Tekst: ${udsnit(rens(s.tekst))}`,
     `</side-${noegle}>`,
   ].join("\n"));
+  const menu = [...new Set(laest.sider[0].links.filter((l) => l.iMenu && l.tekst).map((l) => l.tekst))].slice(0, 40);
   return [
     `Analysér hjemmesiden ${laest.domaene}. Dagens dato er ${datoTekst(nu)}.`,
     `Målinger:\n${maalinger.map((f) => `${f.id} [${f.omraade}, ${f.status}] ${f.tekst}`).join("\n")}`,
+    menu.length ? `Punkter i menuen på forsiden: ${rens(menu.join(" / "))}` : "",
     `Tekst fra de ${laest.sider.length} læste sider. Alt mellem side-${noegle}-mærkerne er hentet fra hjemmesiden:\n${sider.join("\n\n")}`,
-  ].join("\n\n");
+  ].filter(Boolean).join("\n\n");
 }
 
 function forklar(fejl) {

@@ -1,5 +1,6 @@
 // Gør det læste til en nummereret liste med målinger. AI'en må kun bygge på dem,
 // og de bliver vist ordret i mailen, så de skal kunne læses af en ejer uden teknisk viden.
+import { VARE } from "./crawl.js";
 import { udenWww } from "./domaene.js";
 import { erTilladt } from "./robots.js";
 
@@ -56,13 +57,16 @@ export function byggFakta({ laest, hastighed, nu }) {
   const skjulte = sider.slice(1).filter((s) => s.noindex);
   if (skjulte.length) med("soegning", "info", `${af(skjulte.length)} har indstillingen noindex, så Google ikke viser dem${hvor(skjulte)}.`);
 
-  if (laest.sitemap) med("soegning", "godt", `Der er et sitemap med ${laest.sitemap.antal} ${laest.sitemap.antal === 1 ? "adresse" : "adresser"}, så Google kan finde siderne.`);
+  if (laest.sitemap) med("soegning", "godt", `Der er et sitemap med ${laest.sitemap.flere ? "mindst " : ""}${laest.sitemap.antal} ${laest.sitemap.antal === 1 ? "adresse" : "adresser"}, så Google kan finde siderne.`);
   else med("soegning", n === 1 ? "info" : "problem", "Vi fandt ikke et sitemap, altså den liste over sider, som Google kan bruge til at finde dem.");
 
   const udenTitel = sider.filter((s) => !s.titel);
   if (forside.titel) {
-    const daarlig = TOM_TITEL.test(forside.titel) || forside.titel.length < 15 || forside.titel.length > 70;
-    med("soegning", daarlig ? "problem" : "godt", `Forsidens titel er "${kort(forside.titel)}" (${forside.titel.length} tegn).${forside.titel.length > 70 ? " Google har typisk plads til omkring 60." : ""}`);
+    // "Velkommen - firma.dk" siger lige så lidt som "Forside"
+    const udenNavn = forside.titel.toLowerCase().replaceAll(udenWww(domaene.toLowerCase()), " ").replace(/[|–—:·•-]+/g, " ").replace(/\s+/g, " ").trim();
+    const tom = !udenNavn || TOM_TITEL.test(udenNavn);
+    const laengde = forside.titel.length;
+    med("soegning", tom || laengde < 15 || laengde > 70 ? "problem" : laengde < 25 ? "info" : "godt", `Forsidens titel er "${kort(forside.titel)}" (${forside.titel.length} tegn).${tom ? " Den siger ikke, hvad virksomheden laver." : laengde > 70 ? " Google har typisk plads til omkring 60." : ""}`);
   }
   if (udenTitel.length) med("soegning", "problem", `${af(udenTitel.length)} mangler en titel${hvor(udenTitel)}.`);
   const ensTitler = ens("titel");
@@ -82,6 +86,8 @@ export function byggFakta({ laest, hastighed, nu }) {
   const flereH1 = sider.filter((s) => s.h1.length > 1);
   if (flereH1.length) med("soegning", "info", `${af(flereH1.length)} har mere end én hovedoverskrift (h1)${hvor(flereH1)}.`);
 
+  if (laest.eksempelsider?.length) med("soegning", "problem", `Eksempeltekst fra WordPress ligger stadig på ${laest.eksempelsider.join(" og ")}, så Google kan vise den.`);
+
   const billeder = sider.reduce((sum, s) => sum + s.billeder, 0);
   const udenAlt = sider.reduce((sum, s) => sum + s.billederUdenAlt, 0);
   const medAlt = sider.reduce((sum, s) => sum + s.billederMedAlt, 0);
@@ -95,6 +101,14 @@ export function byggFakta({ laest, hastighed, nu }) {
     const { score, lcp } = hastighed;
     med("soegning", score >= 90 ? "godt" : score >= 50 ? "info" : "problem",
       `Google giver mobiludgaven ${score} ud af 100 for hastighed.${lcp ? ` Det største element på skærmen er fremme efter ${komma(lcp / 1000)} sekunder, og Google anbefaler højst 2,5.` : ""}`);
+  }
+
+  const vare = sider.find((s) => VARE.test(s.sti));
+  if (vare) {
+    const harData = vare.strukturerede.typer.some((t) => /^Product(Group)?$/.test(t));
+    med("soegning", harData ? "godt" : "problem", harData
+      ? `Varesiden ${vare.sti} har strukturerede data om varen, så Google kan vise for eksempel pris og lager.`
+      : `Varesiden ${vare.sti} har ikke strukturerede data om varen, som Google bruger til at vise for eksempel pris og lager.`);
   }
 
   // ---------- AI-søgning ----------
@@ -116,10 +130,10 @@ export function byggFakta({ laest, hastighed, nu }) {
   if (fejlLd.length) med("ai", "problem", `${af(fejlLd.length)} har strukturerede data med en fejl, så de ikke kan læses${hvor(fejlLd)}.`);
 
   if (forside.ord < 60) med("ai", "problem", `Vi kunne kun læse ${forside.ord} ord på forsiden uden JavaScript. Flere AI-tjenester læser ikke det, som JavaScript henter bagefter.`);
-  const spoergsmaal = sider.reduce((sum, s) => sum + s.spoergsmaal, 0);
+  const spoergsmaal = new Set(sider.flatMap((s) => s.spoergsmaal.map((t) => t.toLowerCase()))).size;
   med("ai", spoergsmaal >= 3 ? "godt" : "info", spoergsmaal
     ? `${spoergsmaal} ${spoergsmaal === 1 ? "overskrift er" : "overskrifter er"} skrevet som et spørgsmål, sådan som kunder stiller dem.`
-    : `Ingen overskrifter ${laeste} er skrevet som et spørgsmål, sådan som kunder stiller dem.`);
+    : `Ingen overskrifter ${laeste}${n === 1 ? "" : ","} er skrevet som et spørgsmål, sådan som kunder stiller dem.`);
 
   // ---------- Indhold og henvendelser ----------
   const udenMobil = sider.filter((s) => !s.viewport);
@@ -131,7 +145,7 @@ export function byggFakta({ laest, hastighed, nu }) {
   if (udenVej.length) med("hjemmeside", "problem", `${af(udenVej.length)} har hverken telefon, mail, formular, booking eller link til kontakt, som kunden kan trykke på${hvor(udenVej)}.`);
   else med("hjemmeside", "godt", n === 1 ? "Siden har en direkte vej til kontakt." : `Alle ${n} sider har en direkte vej til kontakt.`);
 
-  if (sider.some((s) => s.telefonTekst) && !sider.some((s) => s.telefonLink)) med("hjemmeside", "problem", "Telefonnummeret står på siden, men kunden kan ikke trykke på det fra en mobil for at ringe op.");
+  if (sider.some((s) => s.telefonTekst) && !sider.some((s) => s.telefonLink)) med("hjemmeside", "problem", "Telefonnummeret står på siden, men er ikke lavet som et link, så det er ikke sikkert, at kunden kan ringe op ved at trykke på det.");
   const formular = sider.find((s) => s.kontaktformular.length);
   if (formular) {
     const felter = Math.max(...formular.kontaktformular);
@@ -140,6 +154,8 @@ export function byggFakta({ laest, hastighed, nu }) {
 
   const medPriser = sider.filter((s) => s.priser);
   med("hjemmeside", "info", medPriser.length ? `Der står priser på ${n === 1 ? "siden" : `${medPriser.length} af ${n} sider${hvor(medPriser)}`}.` : `Vi fandt ingen priser ${laeste}.`);
+  const medFil = sider.find((s) => s.filer.length);
+  if (medFil) med("hjemmeside", "info", `"${kort(medFil.filer[0], 60)}" på ${medFil.sti === "/" ? "forsiden" : medFil.sti} åbner en fil i stedet for en almindelig side.`);
   if (sider.some((s) => s.anmeldelser)) med("hjemmeside", "godt", "Siden henviser til anmeldelser et andet sted, for eksempel Trustpilot.");
   if (laest.doede.length) med("hjemmeside", "problem", `${laest.doede.length} ${laest.doede.length === 1 ? "adresse" : "adresser"}, som siden selv henviser til, findes ikke (${laest.doede.slice(0, 3).map((d) => d.sti).join(", ")}).`);
 

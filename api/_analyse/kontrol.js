@@ -28,6 +28,19 @@ export function rens(tekst, skille = ", ") {
     .trim();
 }
 
+const flad = (s) => String(s ?? "").toLocaleLowerCase("da").replace(/[“”„"'’‘`´]/g, "").replace(/\s+/g, " ").trim();
+const udenSkraa = (sti) => String(sti ?? "").trim().replace(/\/+$/, "") || "/";
+
+/** Slår et citat op på siderne. Giver det kun tilbage, hvis det står der ordret. */
+function findCitat(citat, sider) {
+  const tekst = String(citat?.tekst ?? "").replace(/\s+/g, " ").trim().replace(/^["“”„]+|["“”„]+$/g, "");
+  const soeg = flad(tekst);
+  if (soeg.length < 4 || soeg.length > 200) return null;
+  const staar = (s) => flad([s.titel, s.beskrivelse, ...s.h1, ...s.overskrifter, s.tekst].join("\n")).includes(soeg);
+  const side = [...sider.filter((s) => udenSkraa(s.sti) === udenSkraa(citat.sti)), ...sider].find(staar);
+  return side ? { sti: side.sti, tekst } : null;
+}
+
 export function lavKontrol({ fakta, laest, nu }) {
   const paaId = new Map(fakta.map((f) => [f.id, f]));
   const korpus = [...fakta.map((f) => f.tekst), ...laest.sider.flatMap((s) => [s.titel, s.beskrivelse, ...s.h1, ...s.overskrifter, s.tekst])].join("\n");
@@ -36,12 +49,14 @@ export function lavKontrol({ fakta, laest, nu }) {
   // Kundens egne domæner og navne fra målingerne, for eksempel bookingtjenesten Bestilling.nu
   const kendteNavne = new Set([laest.domaene, laest.skrevet || "", ...fakta.flatMap((f) => [...f.tekst.matchAll(ADRESSE)].map((m) => m[0]))].map(vaertI));
 
+  const fremmedAdresse = (tekst) => [...tekst.matchAll(ADRESSE)].find((m) => !kendteNavne.has(vaertI(m[0])))?.[0];
+
   /** Grunden til, at en tekst ikke kan bruges, eller null */
   function fejlI(tekst, ids = []) {
     if (!tekst) return "teksten er tom";
     if (tekst.length > MAX_TEGN) return "teksten er for lang";
-    const fremmed = [...tekst.matchAll(ADRESSE)].find((m) => !kendteNavne.has(vaertI(m[0])));
-    if (fremmed) return `den indeholder en adresse (${fremmed[0]})`;
+    const fremmed = fremmedAdresse(tekst);
+    if (fremmed) return `den indeholder en adresse (${fremmed})`;
     if (LOEFTE.test(tekst)) return "den lover et resultat";
     const maalt = talI(ids.map((id) => paaId.get(id)?.tekst || "").join("\n"));
     for (const m of tekst.matchAll(TAL)) {
@@ -57,28 +72,31 @@ export function lavKontrol({ fakta, laest, nu }) {
     return null;
   }
 
-  return { fejlI, paaId, smaaBogstaver };
+  return { fejlI, fremmedAdresse, paaId, smaaBogstaver };
 }
 
 export function kontroller({ analyse, fakta, laest, nu }) {
-  const { fejlI, paaId, smaaBogstaver } = lavKontrol({ fakta, laest, nu });
+  const { fejlI, fremmedAdresse, paaId, smaaBogstaver } = lavKontrol({ fakta, laest, nu });
   const fjernet = [];
   const drop = (hvad, tekst, grund) => { fjernet.push({ hvad, tekst: tekst.slice(0, 220), grund }); return null; };
   const kendte = (ids) => [...new Set(ids)].filter((id) => paaId.has(id));
 
-  const medMaaling = (hvad, punkt, felter) => {
+  const medMaaling = (hvad, punkt, felter, citat) => {
     const ids = kendte(punkt.fakta);
     const renset = Object.fromEntries(felter.map((f) => [f, rens(punkt[f])]));
     const samlet = felter.map((f) => renset[f]).join(" ");
-    if (!ids.length) return drop(hvad, samlet, "den henviser ikke til en måling");
+    if (!ids.length && !citat) return drop(hvad, samlet, punkt.citat?.tekst ? `citatet "${punkt.citat.tekst.slice(0, 80)}" står ikke på siden` : "den henviser ikke til en måling");
     for (const f of felter) {
       const grund = fejlI(renset[f], ids);
       if (grund) return drop(hvad, samlet, grund);
     }
-    return { ...punkt, ...renset, fakta: ids };
+    return { ...punkt, ...renset, fakta: ids, citat };
   };
 
-  const vigtigst = analyse.vigtigst.slice(0, 3).map((p) => medMaaling("Råd", p, ["overskrift", "hvorfor", "saadan"])).filter(Boolean)
+  const vigtigst = analyse.vigtigst.slice(0, 3).map((p) => {
+    const citat = findCitat(p.citat, laest.sider);
+    return medMaaling("Råd", p, ["overskrift", "hvorfor", "saadan"], citat && !fremmedAdresse(citat.tekst) ? citat : null);
+  }).filter(Boolean)
     .map((p) => ({ ...p, overskrift: p.overskrift.replace(/\.$/, "") }));
 
   const omraader = Object.keys(OMRAADER).map((navn) => {
