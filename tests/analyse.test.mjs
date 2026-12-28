@@ -637,6 +637,14 @@ test('siden gratis-seo-analyse kan findes, og dens data til Google siger det sam
   for (const fil of sider) assert.match(/id="vm-sub-ydelser"[\s\S]*?<\/ul>/.exec(laes(fil))[0], /href="\/gratis-seo-analyse"/, fil);
 });
 
+test('forsiden fortæller, hvem Vanta Studio hjælper, både i Google og for besøgende', () => {
+  const side = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const titel = /<title>([^<]*)/.exec(side)[1]; const beskrivelse = /<meta name="description" content="([^"]*)/.exec(side)[1];
+  assert.ok(titel.length <= 60 && beskrivelse.length <= 155); assert.match(titel, /mindre virksomheder/); assert.match(beskrivelse, /mindre og mellemstore virksomheder/); assert.doesNotMatch(titel + beskrivelse, /[–—]/);
+  for (const felt of ['og', 'twitter']) assert.ok(side.includes(`${felt}:title" content="${titel}"`) && side.includes(`${felt}:description" content="${beskrivelse}"`));
+  assert.match(/<h1[^>]*>([^<]*)/.exec(side)[1], /mindre og mellemstore virksomheder/); assert.match(/<div class="info">[\s\S]*?<\/main>/.exec(side)[0], /<p>Mindre og mellemstore virksomheder/);
+});
+
 test('Claude får svar, der står langt nede på en side, og får besked, når teksten er afkortet', async () => {
   const data = await grundlag();
   const medTekst = (tekst) => lavOpgave({ ...data, laest: { ...data.laest, sider: data.laest.sider.map((s, i) => (i ? s : { ...s, tekst })) } });
