@@ -249,6 +249,13 @@ test('booking, chatbot og automatisering er kun med, når det er noget, Vanta St
   for (const s of ['En kalender kan vise ledige tider, så kunden ikke har brug for at ringe.', 'Med online booking vil det ikke være nødvendigt at aftale tider på mail.', 'En chatbot kan svare på det faste, så du ikke behøver tage telefonen hver gang.', 'Med en kalender kan kunden vælge tid, og så behøver du ikke skrive frem og tilbage.', 'Du har allerede online booking. Næste skridt kan være en besked, når det er tid til næste klip.']) assert.equal(auto('online booking', s).tekst, s);
 });
 
+test('overblikket må også bygge på et ordret citat, men ikke på et, der ikke findes', async () => {
+  const data = await grundlag();
+  const tekst = (citat) => kontroller({ ...data, analyse: { ...structuredClone(GODT_SVAR), omraader: GODT_SVAR.omraader.map((o) => (o.omraade === 'hjemmeside' ? { ...o, fakta: [], citat, tekst: 'Klipning koster fra 349 kr. på siden Priser.' } : o)) } }).analyse.omraader.find((o) => o.omraade === 'hjemmeside')?.tekst;
+  assert.equal(tekst({ sti: '/priser', tekst: 'Klipning fra 349 kr.' }), 'Klipning koster fra 349 kr. på siden Priser.');
+  for (const citat of [undefined, { sti: '', tekst: '' }, { sti: '/priser', tekst: 'Klipning fra 99 kr.' }]) assert.equal(tekst(citat), undefined);
+});
+
 test('løsningen i mailen peger på den rigtige side, og uden et forslag er emnet helt væk', async () => {
   const mail = async (automatisering) => { const a = opret({ claude: falskClaude({ svar: { ...GODT_SVAR, automatisering } }) }); await a.kald(); await a.faerdig(); return a.resend.kald.filter((k) => k.sti === '/emails')[1].body.text; };
   const med = await mail({ loesning: 'automatisk genbooking', tekst: 'Kunden kan få en besked, når det er tid til næste klip.' });

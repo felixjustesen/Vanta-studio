@@ -126,14 +126,15 @@ export function kontroller({ analyse, fakta, laest, nu }) {
     if (!punkt) return null;
     // Er der noget galt med den ene sætning, må den anden gerne blive
     const ids = kendte(punkt.fakta);
+    const citat = findCitat(punkt.citat, laest.sider);
     const gode = saetninger(rens(punkt.tekst)).filter((s) => {
       if (FRAVALG.test(s) && AUTOMATIK.test(s)) return false;
-      const grund = ids.length ? fejlI(s, ids) : null;
+      const grund = ids.length || citat ? fejlI(s, ids) : null;
       if (grund) drop(`Overblik, ${OMRAADER[navn]}`, s, grund);
       return !grund;
     });
     if (!gode.length) return null;
-    const ok = medMaaling(`Overblik, ${OMRAADER[navn]}`, { ...punkt, tekst: gode.join(" ") }, ["tekst"]);
+    const ok = medMaaling(`Overblik, ${OMRAADER[navn]}`, { ...punkt, tekst: gode.join(" ") }, ["tekst"], citat);
     // Et område med et målt problem kan ikke være i orden
     if (ok && ok.vurdering === "godt" && fakta.some((f) => f.omraade === navn && f.status === "problem")) ok.vurdering = "kan_forbedres";
     return ok;

@@ -34,6 +34,7 @@ export const Analyse = z.object({
     vurdering: z.enum(["godt", "kan_forbedres", "mangler"]),
     tekst: z.string().describe("1 til 2 sætninger med det vigtigste på området"),
     fakta,
+    citat,
   })).describe("Præcis ét punkt for hvert af de tre områder"),
   automatisering: z.object({
     loesning: z.enum([...Object.keys(LOESNINGER), "ingen"]).describe("Den ene løsning, du anbefaler, eller ingen"),
@@ -60,7 +61,7 @@ Sådan vælger du
 - Tænk først over, hvad en kunde til netop den slags virksomhed skal vide, før de tager kontakt eller køber, og se, om siderne svarer på det. Hos en håndværker er det for eksempel opgaver, område, referencer og prisniveau. Hos en klinik er det, hvad der behandles, pris og tilskud. Hos en restaurant er det menu, pris, åbningstider og bord. I en webshop er det varen, levering og retur.
 - Se også efter indhold, der er forældet i forhold til dagens dato, for eksempel en gammel menu, en sæson eller et tilbud, der er slut.
 - Vælg de råd, der betyder mest for, om virksomheden bliver fundet og får henvendelser. Noget, der holder hele siden ude af Google, kommer før alt andet. Derefter kommer det, der rammer forsiden eller mange sider. Småting kommer sidst eller slet ikke.
-- Byg hvert råd på mindst én måling eller et ordret citat fra en af siderne. Skriv målingens id i feltet fakta og uddraget i feltet citat, præcis som det står. Et program slår citatet op og fjerner rådet, hvis det ikke findes. Begge dele bliver vist under rådet i mailen, så gentag dem ikke. Henvis kun til en måling, når den viser netop det, rådet handler om. Er citatet nok, så lad fakta være tom.
+- Byg hvert råd og hvert område i overblikket på mindst én måling eller et ordret citat fra en af siderne. Skriv målingens id i feltet fakta og uddraget i feltet citat, præcis som det står. Et program slår citatet op og fjerner punktet, hvis det ikke findes. Under rådene bliver begge dele vist i mailen, så gentag dem ikke. Henvis kun til en måling, når den viser netop det, rådet handler om. Er citatet nok, så lad fakta være tom.
 - Tæl ikke selv noget. Priser og tider fra siderne må du gerne nævne, præcis som de står der, når de gør rådet mere konkret.
 - Et råd skal rette noget, der er galt eller mangler. En måling med status godt er ikke et problem. En titel eller beskrivelse, der kun er lidt for lang, er en småting og aldrig det første råd.
 - Står en side i menuen, men ikke blandt de læste, så regn med, at den svarer på det, navnet siger. Foreslå hverken råd eller søgninger om det emne.
