@@ -637,6 +637,17 @@ test('siden gratis-seo-analyse kan findes, og dens data til Google siger det sam
   for (const fil of sider) assert.match(/id="vm-sub-ydelser"[\s\S]*?<\/ul>/.exec(laes(fil))[0], /href="\/gratis-seo-analyse"/, fil);
 });
 
+test('eksemplet på analysesiden citerer værktøjets egen måling og siger, at vi har bygget siden', async () => {
+  const side = fs.readFileSync(new URL('../gratis-seo-analyse.html', import.meta.url), 'utf8');
+  const eksempel = /<section class="sec" id="eksempel">[\s\S]*?<\/section>/.exec(side)[0];
+  const data = await grundlag();
+  const udenData = { ...data.laest, sider: data.laest.sider.map((s) => ({ ...s, strukturerede: { ...s.strukturerede, virksomhed: false, typer: [], fejl: 0 } })) };
+  const maalt = byggFakta({ ...data, hastighed: null, laest: udenData }).find((f) => /^Vi fandt ingen strukturerede data/.test(f.tekst));
+  assert.equal(maalt.status, 'problem'); assert.equal(/»([^«]*)«/.exec(eksempel)[1], maalt.tekst);
+  assert.match(eksempel, /vi har bygget deres hjemmeside/); assert.match(eksempel, /href="https:\/\/malerfirmaet-kmjuliussen\.dk\/"/); assert.doesNotMatch(eksempel, /[–—]|kunde hos/);
+  for (const [, fil] of eksempel.matchAll(/src="\/([^"]*)"/g)) assert.ok(fs.existsSync(new URL(`../${fil}`, import.meta.url)), fil);
+});
+
 test('forsiden fortæller, hvem Vanta Studio hjælper, både i Google og for besøgende', () => {
   const side = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const titel = /<title>([^<]*)/.exec(side)[1]; const beskrivelse = /<meta name="description" content="([^"]*)/.exec(side)[1];
