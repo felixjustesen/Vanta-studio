@@ -105,7 +105,7 @@ export function lavAnalyseHandler({
       opfoelgning, samtykketekst: opfoelgning ? SAMTYKKE : "",
     };
     const resend = lavResend({ noegle: env.RESEND_API_KEY, fetchImpl, ...(vent ? { vent } : {}) });
-    const job = lavJob({ env, resend, klient: klient || lavKlient(env.ANTHROPIC_API_KEY), hent, fetchImpl, now, log, noter });
+    const job = lavJob({ env, resend, klient: klient || lavKlient(env.ANTHROPIC_API_KEY), hent, fetchImpl, now, log, noter, ...(vent ? { vent } : {}) });
 
     igang.set(bestilling, frist);
     let sikkerhedId;

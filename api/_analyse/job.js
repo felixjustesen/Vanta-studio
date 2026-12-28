@@ -12,6 +12,7 @@ import { MINUT } from "./tid.js";
 
 const SENDES_FOER_FRIST = 10 * MINUT;
 const SIKKERHED_EFTER = 15 * MINUT;
+const NYT_FORSOEG = [2_000, 4_000, 8_000];
 
 class Stop extends Error {
   constructor(grund, fakta) { super(grund); this.fakta = fakta; }
@@ -20,10 +21,20 @@ class Stop extends Error {
 /** Kører kun rigtigt i produktion, og kun når ANALYSE_LIVE er slået til. Ellers får kunden aldrig en mail. */
 export const erLive = (env) => env.VERCEL_ENV === "production" && env.ANALYSE_LIVE === "1";
 
-export function lavJob({ env, resend, klient, hent, fetchImpl, now = Date.now, log = console.error, noter = console.log }) {
+export function lavJob({ env, resend, klient, hent, fetchImpl, now = Date.now, log = console.error, noter = console.log, vent = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const test = !erLive(env);
   const fra = env.RESEND_FROM || "Vanta Studio <kontakt@mail.vantastudio.dk>";
   const internt = (lead, mail, rest) => resend.send({ from: fra, to: [INTERN], reply_to: lead.email, ...mail, ...rest });
+
+  /** Der kan gå et par sekunder, før Resend har sat en ny mail i kø. Indtil da siger den, at mailen ikke er planlagt. */
+  async function annuller(id) {
+    for (let forsoeg = 0; ; forsoeg++) {
+      try { return await resend.annuller(id); } catch (fejl) {
+        if (!/not scheduled/i.test(fejl.message) || forsoeg >= NYT_FORSOEG.length) throw fejl;
+        await vent(NYT_FORSOEG[forsoeg]);
+      }
+    }
+  }
 
   /** Lægger en besked i kø til Vanta Studio, som kun bliver sendt, hvis jobbet går i stå. */
   async function sikr(lead) {
@@ -62,7 +73,7 @@ export function lavJob({ env, resend, klient, hent, fetchImpl, now = Date.now, l
       await internt(lead, godkendelsesmail({ ...data, frist: lead.frist, sendes, links, hastighed, dollar: skrevet.dollar, fjernet }), { idempotens: `analyse/${lead.ref}/godkend` });
     } catch (fejl) {
       // Vanta Studio skal kunne nå at stoppe mailen. Kan de ikke få besked, bliver den ikke sendt.
-      await resend.annuller(id);
+      await annuller(id);
       throw fejl;
     }
   }
@@ -82,7 +93,7 @@ export function lavJob({ env, resend, klient, hent, fetchImpl, now = Date.now, l
     }
     // Sikkerhedsmailen bliver liggende, hvis ingen anden besked nåede frem
     if (klaret && sikkerhedId) {
-      try { await resend.annuller(sikkerhedId); } catch (e) { log("Analyse", lead.ref, "annuller", e?.message); }
+      try { await annuller(sikkerhedId); } catch (e) { log("Analyse", lead.ref, "annuller", e?.message); }
     }
     return klaret;
   }

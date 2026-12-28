@@ -155,7 +155,7 @@ export function byggFakta({ laest, hastighed, nu }) {
   const medPriser = sider.filter((s) => s.priser);
   med("hjemmeside", "info", medPriser.length ? `Der står priser på ${n === 1 ? "siden" : `${medPriser.length} af ${n} sider${hvor(medPriser)}`}.` : `Vi fandt ingen priser ${laeste}.`);
   const medFil = sider.find((s) => s.filer.length);
-  if (medFil) med("hjemmeside", "info", `"${kort(medFil.filer[0], 60)}" på ${medFil.sti === "/" ? "forsiden" : medFil.sti} åbner en fil i stedet for en almindelig side.`);
+  if (medFil) med("hjemmeside", "info", `På ${medFil.sti === "/" ? "forsiden" : medFil.sti} ligger der en menu eller prisliste som billede eller fil (${kort(medFil.filer[0], 50)}). Google læser tekst på selve siden mere sikkert.`);
   if (sider.some((s) => s.anmeldelser)) med("hjemmeside", "godt", "Siden henviser til anmeldelser et andet sted, for eksempel Trustpilot.");
   if (laest.doede.length) med("hjemmeside", "problem", `${laest.doede.length} ${laest.doede.length === 1 ? "adresse" : "adresser"}, som siden selv henviser til, findes ikke (${laest.doede.slice(0, 3).map((d) => d.sti).join(", ")}).`);
 

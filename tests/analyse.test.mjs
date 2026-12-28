@@ -63,7 +63,7 @@ const GODT_SVAR = {
     { omraade: 'automatisering', vurdering: 'mangler', tekst: 'Vi fandt ikke online booking, som ville spare opkald.', fakta: ['F3'] },
   ],
   soegninger: { nu: ['frisør i Odense'], forslag: [{ soegning: 'herreklip odense', hvorfor: 'Siden nævner herrer, men har ikke et afsnit om herreklip.' }] },
-  styrker: [{ tekst: 'Priserne står tydeligt på deres egen side.', fakta: ['F1'] }],
+  styrker: [{ tekst: 'Priserne står tydeligt på deres egen side.', fakta: ['F1'], citat: { sti: '', tekst: '' } }],
 };
 function falskClaude({ svar = GODT_SVAR, stop = 'end_turn', status = 200, fejl } = {}) {
   const kald = [];
@@ -467,4 +467,48 @@ test('et råd må bygge på et citat, men kun hvis det står ordret på siden', 
   assert.equal(falsk.ok, false); assert.match(falsk.fjernet[0].grund, /står ikke på siden/);
   const medMaaling = proev({ sti: '/priser', tekst: 'Klipning fra 99 kr.' }, [data.fakta[0].id]);
   assert.equal(medMaaling.ok, true); assert.equal(medMaaling.analyse.vigtigst[0].citat, null);
+});
+
+test('en mail, som Resend ikke har nået at sætte i kø, bliver annulleret i næste forsøg', async () => {
+  let afvist = 0;
+  const resend = falskResend((k) => (/cancel$/.test(k.sti) && afvist++ < 2 ? Response.json({ name: 'validation_error', message: 'Email is not scheduled' }, { status: 422 }) : null));
+  const a = opret({ resend }); await a.kald(); await a.faerdig();
+  assert.equal(resend.kald.filter((k) => /1\/cancel$/.test(k.sti)).length, 3);
+  assert.deepEqual(a.logs, []);
+});
+
+test('tekst, der kun vises på nogle skærme, bliver mærket', () => {
+  const tekst = laes(`<main><div class="elementor-section elementor-hidden-tablet elementor-hidden-phone"><p>Herreklip 249,-</p></div><div class="elementor-hidden-desktop elementor-hidden-tablet"><p>Herreklip 250,-</p></div>
+    <div class="elementor-hidden-desktop elementor-hidden-tablet elementor-hidden-phone"><p>Gammel tekst</p></div><p class="d-none d-lg-block">Kun stor</p><p class="md:hidden">Kun lille</p><p class="hidden">Uden klasse for skærm</p><p>${ORD}</p></main>`).tekst;
+  assert.match(tekst, /\[kun på computer\]\s+Herreklip 249,-\s+\[slut\]\s+\[kun på mobil\]\s+Herreklip 250,-\s+\[slut\]/);
+  assert.match(tekst, /\[kun på computer\]\s+Kun stor/); assert.match(tekst, /\[kun på mobil\]\s+Kun lille/);
+  assert.doesNotMatch(tekst, /Gammel tekst/);
+  assert.deepEqual(laes('<h1 class="elementor-hidden-phone">Priser</h1>').h1, ['Priser']);
+});
+
+test('et menukort som billede bliver fundet, og et menuikon gør ikke', () => {
+  assert.deepEqual(laes('<nav><img src="/menu.png"></nav><img src="/File/1VinterMenu2027%5B1%5D_kopi.jpg"><img src="/menu-icon.png"><a href="/prisliste.pdf">Priser</a><a href="/menu">Menu</a>').filer, ['prisliste.pdf', '1VinterMenu2027[1]_kopi.jpg']);
+});
+
+test('kontrollen fjerner kun den sætning, der er noget galt med', async () => {
+  const data = await grundlag();
+  const sider = data.laest.sider.map((s, i) => (i ? s : { ...s, tekst: `${s.tekst} Bedømt til 9,8 på booking.com.` }));
+  const beskrivelser = data.fakta.find((f) => /^3 af 4 sider mangler en beskrivelse/.test(f.tekst)).id;
+  const proev = (tekst, fakta = [beskrivelser]) => {
+    const r = kontroller({ ...data, laest: { ...data.laest, sider }, analyse: { ...structuredClone(GODT_SVAR), omraader: GODT_SVAR.omraader.map((o) => (o.omraade === 'hjemmeside' ? { ...o, tekst, fakta } : o)) } });
+    return r.analyse.omraader.find((o) => o.omraade === 'hjemmeside')?.tekst;
+  };
+  assert.equal(proev('Priserne er lette at finde. Det giver 30 % flere kunder.'), 'Priserne er lette at finde.');
+  assert.equal(proev('Karakteren fra booking.com er forskellig på to sider.'), 'Karakteren fra booking.com er forskellig på to sider.');
+  assert.equal(proev('Se booking.com/ond for mere.'), undefined); assert.equal(proev('Se tripadvisor.com for mere.'), undefined, 'står ikke på siden');
+  assert.equal(proev('De fleste af siderne mangler en beskrivelse.'), 'De fleste af siderne mangler en beskrivelse.');
+  assert.equal(proev('De fleste af siderne mangler en beskrivelse.', [data.fakta[0].id]), undefined);
+});
+
+test('menuens sider går forud for sider, der kun ligner noget vigtigt', async () => {
+  const punkter = Array.from({ length: 12 }, (_, i) => `/emne-${i + 1}`);
+  const forside = SIDER['/'].replace('</nav>', `${punkter.map((p) => `<a href="${p}">x</a>`).join('')}</nav>`).replace('</body>', '<a href="/bookingforespoergsel">x</a><a href="/firmabestilling">x</a></body>');
+  const l = await laesHjemmeside('salonsaks.dk', { hent: falskHent({ ...SIDER, '/': forside, ...Object.fromEntries([...punkter, '/bookingforespoergsel', '/firmabestilling'].map((p) => [p, html(p, `<p>${p} ${ORD}</p>`)])) }) });
+  const stier = l.sider.map((s) => s.sti);
+  assert.equal(stier.length, 14); assert.ok(stier.includes('/kontakt') && stier.includes('/priser') && stier.includes('/emne-9')); assert.ok(!stier.includes('/firmabestilling'));
 });

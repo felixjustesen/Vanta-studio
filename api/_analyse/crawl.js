@@ -1,4 +1,4 @@
-// Finder de vigtigste sider på et domæne og læser dem. Henter højst ti sider,
+// Finder de vigtigste sider på et domæne og læser dem. Henter højst 14 sider,
 // tre ad gangen, og respekterer robots.txt på undersiderne.
 import zlib from "node:zlib";
 import { erProfil, udenWww, visDomaene } from "./domaene.js";
@@ -18,8 +18,11 @@ const EKSEMPELTEKST = /Welcome to WordPress|Velkommen til WordPress|This is an e
 const STANDARDSIDE = /hosted by one\.com|webhosting made simple|(domain|domænet|domæne) (is|er) (parked|parkeret)|parked domain|(domain|domænet) (is|er|may be) (for sale|til salg)|index of \/|welcome to nginx|apache2? .{0,20}default page|website is under construction|siden er under (opbygning|konstruktion)|coming soon/i;
 const MAX_ORD_STANDARDSIDE = 150;
 const SPROG = /^\/(da|dk|en|eng|uk|de|sv|se|no|nb|fr|es|nl|pl|fi|it)([-_][a-z]{2})?(?=\/|$)/i;
-const JURA = /(cookie|privatliv|persondata|privacy|gdpr|handelsbetingelser|handelsvilk|betingelser|vilkaar|vilk%C3%A5r|terms)/i;
-const VIGTIG = /(kontakt|contact|om-?(os|mig|virksomheden)?$|about|pris|price|ydelse|service|behandling|produkt|losning|loesning|l%C3%B8sning|booking|book-|bestil|menu|menukort|reference|case|projekt|galleri|faq|spoergsmaal|afdeling|team)/i;
+const JURA = /(cookie|privatliv|persondata|privacy|gdpr|handelsvilk|(?<!handels)betingelser|vilkaar|vilk%C3%A5r|terms)/i;
+const MAX_VARER = 2;
+// Siderne, som en kunde næsten altid skal bruge, og dem, der er gode at have med
+const KERNE = /(kontakt|contact|^\/om(-[^/]*)?$|om-?(os|mig|virksomheden)$|about|pris|price|ydelse|service|behandling|losning|loesning|l%C3%B8sning|menu)/i;
+const GODE = /(produkt|booking|book-|bestil|reference|case|projekt|galleri|faq|spoergsmaal|afdeling|team|levering|fragt|retur|handelsbetingelser)/i;
 
 const erHtml = (svar) => /html/i.test(String(svar.headers["content-type"] || "")) || /^\s*<(!doctype html|html)/i.test(svar.krop.subarray(0, 300).toString("latin1"));
 const kode = (fejl) => String(fejl?.code || fejl?.cause?.code || fejl?.name || "UKENDT");
@@ -78,13 +81,15 @@ export function vaelgUndersider({ forside, sitemap, robots, antal }) {
     if (sti === (start.pathname.replace(/\/+$/, "") || "/") || sti === "/" || url.search) return;
     if (FIL.test(sti) || SPRING.test(sti) || EKSEMPEL.test(sti) || (sprogmappe(sti) && sprogmappe(sti) !== sprog) || !erTilladt(robots, ROBOTNAVN, url.pathname)) return;
     const dybde = sti.split("/").length - 2;
-    const vaegt = point + (VIGTIG.test(sti) ? 30 : 0) - (JURA.test(sti) ? 80 : 0) - dybde * 8 - Math.min(raekke, 40) / 10;
+    const vaegt = point + (KERNE.test(sti) ? 30 : GODE.test(sti) ? 10 : 0) - (JURA.test(sti) ? 80 : 0) - dybde * 8 - Math.min(raekke, 40) / 10;
     const noegle = sti.toLowerCase();
     if (!kandidater.has(noegle) || kandidater.get(noegle).vaegt < vaegt) kandidater.set(noegle, { url: `${start.origin}${url.pathname}`, vaegt });
   };
   forside.links.forEach((l, i) => tilfoej(l.url, l.iMenu ? 40 : 20, i));
   (sitemap?.adresser || []).forEach((a, i) => { try { tilfoej(new URL(a), 0, i); } catch { /* ugyldig adresse */ } });
-  const bedste = [...kandidater.values()].sort((a, b) => b.vaegt - a.vaegt);
+  let varer = 0;
+  const bedste = [...kandidater.values()].sort((a, b) => b.vaegt - a.vaegt)
+    .filter((k) => !VARE.test(new URL(k.url).pathname) || ++varer <= MAX_VARER);
   const valgt = bedste.slice(0, antal);
   // I en webshop skal mindst én vare med, for det er tit den side, kunden lander på fra Google
   const vare = bedste.find((k) => VARE.test(new URL(k.url).pathname));
@@ -105,7 +110,7 @@ async function parallelt(opgaver, bredde, arbejde) {
  * Læser en hjemmeside. Svarer med { ok: false, grund }, når der ikke er nok at
  * bygge en analyse på, så kunden aldrig får en tom mail.
  */
-export async function laesHjemmeside(domaene, { hent = standardHent, maxSider = 10, budgetMs = 45_000 } = {}) {
+export async function laesHjemmeside(domaene, { hent = standardHent, maxSider = 14, budgetMs = 45_000 } = {}) {
   const signal = AbortSignal.timeout(budgetMs);
   const h = (adresse, valg) => hent(adresse, { signal, ...valg });
   const rod = udenWww(domaene);
@@ -157,7 +162,7 @@ export async function laesHjemmeside(domaene, { hent = standardHent, maxSider = 
   const eksempler = [...new Set([...forside.links.map((l) => l.url.href), ...(sitemap?.adresser || [])].filter((a) => {
     try { const u = new URL(a); return EKSEMPEL.test(u.pathname) && udenWww(u.hostname) === udenWww(slut.hostname) && erTilladt(robots, ROBOTNAVN, u.pathname); } catch { return false; }
   }))].slice(0, 2);
-  const [hentet, eksempelsider] = await Promise.all([parallelt(adresser, 3, async (adresse) => {
+  const [hentet, eksempelsider] = await Promise.all([parallelt(adresser, 4, async (adresse) => {
     try {
       const s = await h(adresse);
       if (s.status >= 400) return { doed: true, sti: new URL(adresse).pathname, status: s.status };

@@ -11,6 +11,10 @@ export const MODEL = "claude-opus-5-6";
 const PRIS = { ind: 4, ud: 20 }; // dollar pr. million tokens
 const MAX_SIDE = 9_000; // tegn pr. side. Er loftet for lavt, tror Claude, at noget mangler, som står længere nede
 
+const citat = z.object({
+  sti: z.string().describe("Siden, uddraget står på, for eksempel /priser. Tom, når der ikke er et citat"),
+  tekst: z.string().describe("Ordret uddrag på 2 til 15 ord, som viser det, punktet handler om. Tomt, når målingen er nok"),
+});
 const fakta = z.array(z.string()).describe("Id'er på de målinger, det bygger på, for eksempel F3");
 export const Analyse = z.object({
   indledning: z.string().describe("2 korte sætninger: hvad virksomheden laver ifølge siden, og hvad der samlet set er vigtigst at gøre"),
@@ -19,10 +23,7 @@ export const Analyse = z.object({
     hvorfor: z.string().describe("1 til 2 sætninger om, hvad det betyder for virksomheden"),
     saadan: z.string().describe("1 til 3 sætninger om, hvad der konkret skal gøres og hvor"),
     fakta,
-    citat: z.object({
-      sti: z.string().describe("Siden, uddraget står på, for eksempel /priser. Tom, når der ikke er et citat"),
-      tekst: z.string().describe("Ordret uddrag på 2 til 15 ord, som viser det, rådet handler om. Tomt, når målingen er nok"),
-    }),
+    citat,
   })).describe("1 til 3 råd, det vigtigste først"),
   forside: z.object({
     titel: z.string().describe("Forslag til ny titel til forsiden, højst 58 tegn, med ydelse, eventuelt sted og firmanavn"),
@@ -41,7 +42,7 @@ export const Analyse = z.object({
       hvorfor: z.string().describe("1 sætning om, hvad siden mangler at svare på, og hvor det kan stå"),
     })).describe("2 til 4 forslag, eller færre, hvis siden allerede dækker det meste"),
   }),
-  styrker: z.array(z.object({ tekst: z.string().describe("1 sætning"), fakta })).describe("1 til 3 ting, der allerede virker"),
+  styrker: z.array(z.object({ tekst: z.string().describe("1 sætning"), fakta, citat })).describe("1 til 3 ting, der allerede virker"),
 });
 
 export const VEJLEDNING = `Du skriver en kort analyse af en virksomheds hjemmeside for Vanta Studio, et dansk webbureau. Analysen bliver sendt på mail til ejeren, som selv har bedt om den. Ejeren driver typisk en mindre virksomhed og har ikke teknisk viden. Mailen skal kunne læses på et par minutter og give ejeren noget at gå i gang med, også uden at købe noget.
@@ -49,6 +50,7 @@ export const VEJLEDNING = `Du skriver en kort analyse af en virksomheds hjemmesi
 Det får du
 - Målinger af siden med id'erne F1, F2 og så videre. De er lavet af et program.
 - Tekst fra de sider, programmet har læst. Du kan ikke se billeder, farver eller layout, så skriv ikke om udseendet.
+- Tekst mellem [kun på mobil] og [slut] ser kunden kun på den slags skærm. Samme indhold til flere skærme er ikke en gentagelse. Men er priser, åbningstider eller telefonnumre forskellige på mobil og computer, er det en vigtig fejl, og så skal du sige, hvilken skærm der viser hvad.
 
 Sådan vælger du
 - Tænk først over, hvad en kunde til netop den slags virksomhed skal vide, før de tager kontakt eller køber, og se, om siderne svarer på det. Hos en håndværker er det for eksempel opgaver, område, referencer og prisniveau. Hos en klinik er det, hvad der behandles, pris og tilskud. Hos en restaurant er det menu, pris, åbningstider og bord. I en webshop er det varen, levering og retur.
@@ -56,6 +58,8 @@ Sådan vælger du
 - Vælg de råd, der betyder mest for, om virksomheden bliver fundet og får henvendelser. Noget, der holder hele siden ude af Google, kommer før alt andet. Derefter kommer det, der rammer forsiden eller mange sider. Småting kommer sidst eller slet ikke.
 - Byg hvert råd på mindst én måling eller et ordret citat fra en af siderne. Skriv målingens id i feltet fakta og uddraget i feltet citat, præcis som det står. Et program slår citatet op og fjerner rådet, hvis det ikke findes. Begge dele bliver vist under rådet i mailen, så gentag dem ikke, og skriv ikke selv tal.
 - Et råd skal rette noget, der er galt eller mangler. En måling med status godt er ikke et problem. En titel eller beskrivelse, der kun er lidt for lang, er en småting og aldrig det første råd.
+- Står en side i menuen, men ikke blandt de læste, så regn med, at den svarer på det, navnet siger. Foreslå hverken råd eller søgninger om det emne.
+- Styrker skal betyde noget for kunderne og helst være særlige for netop den virksomhed. Sikker forbindelse, www, egne titler og vej til kontakt er en selvfølge og skal ikke nævnes. Byg dem på en måling eller et citat ligesom rådene.
 - Find ikke på problemer for at fylde listen. Er siden god, så sig det, og giv færre råd.
 - Læs hele teksten fra en side, før du skriver, at den mangler noget. Svarer siden allerede på det, så foreslå det ikke. Er teksten afkortet, så skriv ikke, at noget mangler på den side.
 - Skriv "vi fandt ikke", når noget ikke er fundet. Det kan være der alligevel.
@@ -68,7 +72,7 @@ Søgninger
 - Der er ikke målt søgetal, så skriv ikke, at en søgning er populær, eller at mange bruger den.
 
 Sådan skriver du
-- Enkelt og konkret dansk i korte, hele sætninger. Skriv "du" til ejeren og "vi" om Vanta Studio.
+- Enkelt og konkret dansk i korte, hele sætninger. Skriv altid "du", "dig" og "din" til ejeren, aldrig "I", "jer" eller "jeres", heller ikke til større virksomheder. Skriv "vi" om Vanta Studio.
 - Skriv hver pointe ét sted. Overblikket og søgningerne må ikke gentage rådene, men skal fortælle noget nyt eller være meget korte.
 - Nævn den side, overskrift eller ydelse, som rådet handler om, så ejeren kan finde den.
 - Forklar et fagord, første gang du bruger det, eller skriv det på almindeligt dansk.

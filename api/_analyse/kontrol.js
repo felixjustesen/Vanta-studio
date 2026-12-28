@@ -9,6 +9,9 @@ const ANTAL = /^\s*(%|procent|(ud )?af\b|sid(e|er|erne)\b|billed|overskrift|titl
 const ADRESSE = /https?:\/\/\S+|[\p{L}\d.+_-]+@[\p{L}\d.-]+|(?<![\p{L}\d.-])(?:www\.\S+|(?:[\p{L}\d-]+\.)+(?:dk|com|net|org|io|eu|nu|se|no|de|app|co|info|biz|shop|me|ly|site|online|xyz)(?![\p{L}\d-]))/giu;
 const LOEFTE = /garanter|garanti for|førsteplads|nummer (?:1|et|ét) på|øverst (?:på|i) google|\btop ?\d/i;
 const MAX_TEGN = 600;
+// Må nævnes ved navn, når de står på siden, men aldrig med en sti efter
+const TJENESTER = new Set(["booking.com", "hotels.com", "expedia.com", "tripadvisor.com", "tripadvisor.dk", "trustpilot.com", "trustpilot.dk", "facebook.com", "instagram.com", "google.com", "google.dk", "sundhed.dk"]);
+const saetninger = (tekst) => tekst.split(/(?<=[.?])\s+(?=\p{Lu})/u);
 
 /** Værtsnavnet i en adresse, eller hele teksten, hvis det er en mailadresse */
 const vaertI = (adresse) => (adresse.includes("@") ? adresse : udenWww(adresse.toLowerCase().replace(/^https?:\/\//, "").split(/[/?#:]/)[0].replace(/[.,;)"']+$/, "")));
@@ -49,7 +52,11 @@ export function lavKontrol({ fakta, laest, nu }) {
   // Kundens egne domæner og navne fra målingerne, for eksempel bookingtjenesten Bestilling.nu
   const kendteNavne = new Set([laest.domaene, laest.skrevet || "", ...fakta.flatMap((f) => [...f.tekst.matchAll(ADRESSE)].map((m) => m[0]))].map(vaertI));
 
-  const fremmedAdresse = (tekst) => [...tekst.matchAll(ADRESSE)].find((m) => !kendteNavne.has(vaertI(m[0])))?.[0];
+  const fremmedAdresse = (tekst) => [...tekst.matchAll(ADRESSE)].find((m) => {
+    const navn = m[0].toLowerCase().replace(/[.,;)"']+$/, "");
+    const kunNavnet = tekst[m.index + m[0].length] !== "/";
+    return !kendteNavne.has(vaertI(m[0])) && !(kunNavnet && TJENESTER.has(navn) && smaaBogstaver.includes(navn));
+  })?.[0];
 
   /** Grunden til, at en tekst ikke kan bruges, eller null */
   function fejlI(tekst, ids = []) {
@@ -68,7 +75,10 @@ export function lavKontrol({ fakta, laest, nu }) {
     for (const m of tekst.matchAll(/(?<!\p{L})(to|tre|fire|fem|seks|syv|otte|ni|ti|elleve|tolv)\s+(?:ud\s+)?af\s+/giu)) {
       if (!maalt.has(String(TALORD[m[1].toLowerCase()]))) return `antallet "${m[0].trim()}" står ikke i målingerne`;
     }
-    if (/(?<!\p{L})(halvdelen|flertallet|de fleste) af/iu.test(tekst)) return "den nævner et antal uden måling";
+    if (/(?<!\p{L})(halvdelen|flertallet|de fleste) af/iu.test(tekst)) {
+      const andele = ids.flatMap((id) => [...(paaId.get(id)?.tekst || "").matchAll(/(\d+) af (\d+)/g)]).map((m) => m[1] / m[2]);
+      if (!andele.some((a) => a >= 0.5)) return "den nævner et antal uden måling";
+    }
     return null;
   }
 
@@ -102,13 +112,21 @@ export function kontroller({ analyse, fakta, laest, nu }) {
   const omraader = Object.keys(OMRAADER).map((navn) => {
     const punkt = analyse.omraader.find((o) => o.omraade === navn);
     if (!punkt) return null;
-    const ok = medMaaling(`Overblik, ${OMRAADER[navn]}`, punkt, ["tekst"]);
+    // Er der noget galt med den ene sætning, må den anden gerne blive
+    const ids = kendte(punkt.fakta);
+    const gode = saetninger(rens(punkt.tekst)).filter((s) => {
+      const grund = ids.length ? fejlI(s, ids) : null;
+      if (grund) drop(`Overblik, ${OMRAADER[navn]}`, s, grund);
+      return !grund;
+    });
+    if (!gode.length) return null;
+    const ok = medMaaling(`Overblik, ${OMRAADER[navn]}`, { ...punkt, tekst: gode.join(" ") }, ["tekst"]);
     // Et område med et målt problem kan ikke være i orden
     if (ok && ok.vurdering === "godt" && fakta.some((f) => f.omraade === navn && f.status === "problem")) ok.vurdering = "kan_forbedres";
     return ok;
   }).filter(Boolean);
 
-  const styrker = analyse.styrker.slice(0, 3).map((p) => medMaaling("Styrke", p, ["tekst"])).filter(Boolean);
+  const styrker = analyse.styrker.slice(0, 3).map((p) => medMaaling("Styrke", p, ["tekst"], findCitat(p.citat, laest.sider))).filter(Boolean);
 
   const nu_ = analyse.soegninger.nu.slice(0, 5).map((s) => rens(s).replace(/\.$/, "")).filter((s) => s && s.length <= 80 && !fejlI(s));
   const forslag = analyse.soegninger.forslag.slice(0, 5).map((f) => {

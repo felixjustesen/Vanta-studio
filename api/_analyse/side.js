@@ -38,6 +38,22 @@ const OPFORDRING = /^(skal|skulle|må|kan|lad) vi\b|^(vil|har|er|mangler|leder|s
 const laesbar = (sti) => { try { return decodeURI(sti); } catch { return sti; } };
 const fundne = (liste, tekst) => liste.filter(([, moenster]) => moenster.test(tekst)).map(([navn]) => navn);
 
+/** Tekst, der kun bliver vist på nogle skærme. Kender Elementor, Bootstrap og Tailwind. */
+function kunPaa(klasser) {
+  const har = (m) => m.test(klasser);
+  let [mobil, tablet, computer] = [!har(/elementor-hidden-(phone|mobile)\b/), !har(/elementor-hidden-tablet\b/), !har(/elementor-hidden-desktop\b/)];
+  if (har(/(^|\s)(d-none|hidden)(\s|$)/)) {
+    const fra = /(?:^|\s)(?:d-(sm|md|lg|xl)-|(sm|md|lg|xl):)(?:block|flex|grid|inline)/.exec(klasser);
+    if (fra) { mobil = false; if (/lg|xl/.test(fra[1] || fra[2])) tablet = false; }
+  } else {
+    const til = /(?:^|\s)(?:d-(sm|md|lg|xl)-none|(sm|md|lg|xl):hidden)(?:\s|$)/.exec(klasser);
+    if (til) { computer = false; if (/sm|md/.test(til[1] || til[2])) tablet = false; }
+  }
+  if (mobil && tablet && computer) return "";
+  const vist = [mobil && "mobil", tablet && "tablet", computer && "computer"].filter(Boolean);
+  return vist.length ? `kun på ${vist.join(" og ")}` : "skjult";
+}
+
 function tekstAf(rod, spring) {
   const ud = [];
   const stak = [rod];
@@ -48,6 +64,9 @@ function tekstAf(rod, spring) {
     if (k.type !== "tag" && k.type !== "root") continue;
     if (UDEN_TEKST.has(k.name) || spring?.has(k.name)) continue;
     if (k.attribs && ("hidden" in k.attribs || /display:\s*none/i.test(k.attribs.style || ""))) continue;
+    const kun = k !== rod && k.attribs?.class ? kunPaa(k.attribs.class) : "";
+    if (kun === "skjult") continue;
+    if (kun) { ud.push(`\n[${kun}]\n`); stak.push("\n[slut]\n"); }
     if (BLOK.has(k.name)) { ud.push("\n"); stak.push("\n"); }
     // To links lige efter hinanden er to ord, også når der ikke er mellemrum i koden
     else if (k.name === "a" || k.name === "button") { if (k.prev?.type === "tag") ud.push(" "); if (k.next?.type === "tag") stak.push(" "); }
@@ -57,6 +76,15 @@ function tekstAf(rod, spring) {
 }
 
 export const antalOrd = (tekst) => (tekst.match(/[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu) || []).length;
+
+/** Menukort og prislister, der ligger som billede eller fil i stedet for tekst */
+function menufiler($, links, base) {
+  const billeder = $("img").toArray().filter((el) => !$(el).closest("nav, header, footer").length).map((el) => el.attribs.src || el.attribs["data-src"] || "");
+  const navne = [...links.filter((l) => !l.iMenu).map((l) => l.url.href), ...billeder].map((a) => {
+    try { return decodeURIComponent(new URL(a, base).pathname.split("/").pop()); } catch { return ""; }
+  });
+  return [...new Set(navne)].filter((n) => /\.(pdf|docx?|jpe?g|png|webp)$/i.test(n) && /menu|prisliste|vinkort/i.test(n) && !/ikon|icon|burger|toggle|logo|knap|btn|baggrund|background/i.test(n));
+}
 
 const VIRKSOMHED = /^(Organization|Corporation|ProfessionalService|Restaurant|Hotel|Dentist|Physician|Electrician|Plumber|HousePainter|RoofingContractor|Locksmith|Attorney|Notary|AutoRepair|DaySpa|BarberShop|CafeOrCoffeeShop|Bakery|Florist)$|(Business|Store|Shop|Salon|Organization|Clinic|Contractor|Agency|Service)$/;
 
@@ -167,7 +195,7 @@ export function laesSide(svar) {
     chat: fundne(CHAT, html),
     platform: [...new Set([...fundne(PLATFORM, html), ...(/^(wordpress|joomla|drupal|typo3|wix|webflow|umbraco)/i.exec(generator) ? [generator.split(/[\s.,(]/)[0]] : [])])],
     priser: harPris(tekst),
-    filer: links.filter((l) => /\.(pdf|docx?)$/i.test(l.url.pathname) && /menu|kort|pris|katalog/i.test(`${l.tekst} ${l.url.pathname}`)).map((l) => l.tekst).filter(Boolean),
+    filer: menufiler($, links, base),
     anmeldelser: /trustpilot\.com|anmeld-haandvaerker\.dk/i.test(html),
     aar: aar.length ? Math.max(...aar) : null,
   };
