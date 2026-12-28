@@ -62,14 +62,14 @@ export function byggFakta({ laest, hastighed, nu }) {
   const udenTitel = sider.filter((s) => !s.titel);
   if (forside.titel) {
     const daarlig = TOM_TITEL.test(forside.titel) || forside.titel.length < 15 || forside.titel.length > 70;
-    med("soegning", daarlig ? "problem" : "godt", `Forsidens titel er "${kort(forside.titel)}" (${forside.titel.length} tegn). Google har typisk plads til omkring 60.`);
+    med("soegning", daarlig ? "problem" : "godt", `Forsidens titel er "${kort(forside.titel)}" (${forside.titel.length} tegn).${forside.titel.length > 70 ? " Google har typisk plads til omkring 60." : ""}`);
   }
   if (udenTitel.length) med("soegning", "problem", `${af(udenTitel.length)} mangler en titel${hvor(udenTitel)}.`);
   const ensTitler = ens("titel");
   if (ensTitler.length) med("soegning", "problem", `${ensTitler[0][1].length} af ${n} sider har samme titel: "${kort(ensTitler[0][0], 80)}"${hvor(ensTitler[0][1])}.`);
   else if (n > 2 && !udenTitel.length) med("soegning", "godt", `Alle ${n} sider har deres egen titel.`);
 
-  if (forside.beskrivelse) med("soegning", "info", `Forsidens beskrivelse er "${kort(forside.beskrivelse, 200)}" (${forside.beskrivelse.length} tegn). Google har typisk plads til omkring 155.`);
+  if (forside.beskrivelse) med("soegning", "info", `Forsidens beskrivelse er "${kort(forside.beskrivelse, 200)}" (${forside.beskrivelse.length} tegn).${forside.beskrivelse.length > 155 ? " Google har typisk plads til omkring 155." : ""}`);
   const udenBeskrivelse = sider.filter((s) => !s.beskrivelse);
   if (udenBeskrivelse.length) med("soegning", "problem", `${af(udenBeskrivelse.length)} mangler en beskrivelse, som Google kan vise under titlen${hvor(udenBeskrivelse)}.`);
   else if (n > 2) med("soegning", "godt", `Alle ${n} sider har en beskrivelse til Google.`);

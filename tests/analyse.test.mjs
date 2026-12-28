@@ -6,6 +6,7 @@ import { lavAnalyseHandler, SAMTYKKE } from '../api/analyse.js';
 import { lavStyrHandler } from '../api/analyse-styr.js';
 import { laesHjemmeside } from '../api/_analyse/crawl.js';
 import { Afvist, normaliserDomaene, visDomaene } from '../api/_analyse/domaene.js';
+import { lavOpgave } from '../api/_analyse/ai.js';
 import { byggFakta } from '../api/_analyse/fakta.js';
 import { erOffentligIp, hent, HentFejl } from '../api/_analyse/hent.js';
 import { kontroller, rens } from '../api/_analyse/kontrol.js';
@@ -388,4 +389,22 @@ test('formularen står på begge sider med den samme samtykketekst og uden forva
     assert.match(sektion, /href="\/privacy-policy"/); assert.match(sektion, /href="\/kontakt"/); assert.match(sektion, /inden for to timer/);
     assert.equal(side.split('/assets/analyse.js').length, 2);
   }
+});
+
+test('Claude får svar, der står langt nede på en side, og får besked, når teksten er afkortet', async () => {
+  const data = await grundlag();
+  const medTekst = (tekst) => lavOpgave({ ...data, laest: { ...data.laest, sider: data.laest.sider.map((s, i) => (i ? s : { ...s, tekst })) } });
+  const langtNede = medTekst(`${'ord '.repeat(1500)}Prisen afhænger af antal sider.`);
+  assert.match(langtNede, /Prisen afhænger af antal sider\./);
+  assert.doesNotMatch(langtNede, /Teksten er afkortet/);
+  assert.match(medTekst('ord '.repeat(4000)), /Teksten er afkortet her/);
+});
+
+test('en titel, der kun er lidt for lang, bliver ikke fremstillet som et problem', async () => {
+  const data = await grundlag();
+  const med = (titel) => byggFakta({ ...data, hastighed: null, laest: { ...data.laest, sider: data.laest.sider.map((s, i) => (i ? s : { ...s, titel })) } }).find((f) => f.tekst.startsWith('Forsidens titel'));
+  assert.equal(med('a'.repeat(63)).status, 'godt');
+  assert.doesNotMatch(med('a'.repeat(63)).tekst, /plads/);
+  assert.equal(med('a'.repeat(80)).status, 'problem');
+  assert.match(med('a'.repeat(80)).tekst, /omkring 60/);
 });
