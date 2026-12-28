@@ -282,10 +282,6 @@ img,svg,video{display:block}
 .hej.in .hej-form,.hej.in .hej-title{opacity:1;transform:none}
 .hej-title{opacity:0;transform:translateY(10px);transition:opacity .6s ease,transform .6s ease}
 .hej.in .hej-form{transition-delay:.15s}
-.hej-valg{display:inline-flex;gap:4px;margin:0 0 20px;padding:4px;border-radius:999px;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);opacity:0;transition:opacity .6s ease}
-.hej.in .hej-valg{opacity:1}
-.hej-valg button{padding:10px 18px;border:0;border-radius:999px;background:none;color:#fff;font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background-color .2s,color .2s}
-.hej-valg button[aria-selected=true]{background:#fff;color:#000}
 #analyse .an-frist{display:block}
 #analyse .an-frist b{font-weight:inherit;white-space:nowrap;font-variant-numeric:tabular-nums}
 #analyse .an-tekst{max-width:34rem;margin:0 0 20px;font-size:16px;line-height:1.5;color:rgba(255,255,255,.85)}
@@ -293,21 +289,16 @@ img,svg,video{display:block}
 .an-ja input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:#fff}
 #analyse.bestilt .hej-form{display:none}
 /* Lave skærme: det slørede velkomst gør plads til formularen */
-@media (max-height:860px){.hej-label{display:none}}
-@media (max-height:700px){.hej-valg{margin-bottom:14px}.hej-title{margin-bottom:16px;font-size:28px}#analyse:not(.bestilt) .an-tekst{display:none}}
+@media (max-height:779px){.hej-label{display:none}}
+@media (max-height:700px){.hej-title{margin-bottom:16px;font-size:28px}#analyse:not(.bestilt) .an-tekst{display:none}}
 #analyse .hej-title:focus{outline:none}
 .hf-row{display:grid;gap:12px}
 @media (min-width:340px){.hf-row{grid-template-columns:1fr 1fr}}
 .hf-field{display:grid;gap:6px;font-size:13px;color:rgba(255,255,255,.85)}
-.hf-lab{position:relative;display:flex;align-items:center;gap:8px}
-.hf-field input,.hf-field textarea{width:100%;padding:11px 14px;border:0;border-radius:12px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3);color:#fff;font:inherit;font-size:15px;transition:box-shadow .25s,background-color .25s}
-.hf-field textarea{min-height:72px;resize:vertical;line-height:1.5}
+.hf-field input{width:100%;padding:11px 14px;border:0;border-radius:12px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3);color:#fff;font:inherit;font-size:15px;transition:box-shadow .25s,background-color .25s}
 .hf-field input::placeholder{color:rgba(255,255,255,.55)}
-.hf-field input:focus,.hf-field textarea:focus{outline:none;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px #fff}
+.hf-field input:focus{outline:none;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px #fff}
 .hf-field input[aria-invalid="true"]{box-shadow:inset 0 0 0 1.5px #ffd1d8}
-.hf-help{display:grid;place-items:center;width:18px;height:18px;padding:0;border:1px solid rgba(255,255,255,.7);border-radius:50%;background:none;color:#fff;font:inherit;font-size:11px;line-height:1;cursor:help}
-.hf-tip{position:absolute;left:0;bottom:calc(100% + 10px);z-index:5;width:max-content;max-width:240px;padding:10px 12px;border-radius:10px;background:#fff;color:#1a1a1a;font-size:13px;line-height:1.4;box-shadow:0 12px 30px -12px rgba(0,0,0,.45);opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity .2s,transform .2s,visibility 0s .2s;pointer-events:none}
-.hf-help:hover + .hf-tip,.hf-help:focus-visible + .hf-tip,.hf-tip.show{opacity:1;visibility:visible;transform:none;transition:opacity .2s,transform .2s}
 .hf-send{justify-self:start;display:inline-flex;align-items:center;gap:10px;margin-top:6px;padding:12px 22px;border:0;border-radius:999px;background:#fff;color:#000;font:inherit;font-size:15px;font-weight:500;cursor:pointer;transition:background-color .2s,color .2s}
 .hf-send:hover{background:#000;color:#fff}
 .hf-done{margin:0;font-size:14px;min-height:0}
@@ -326,7 +317,7 @@ img,svg,video{display:block}
   .cta-foot{flex-direction:column;align-items:flex-start;gap:18px}
 }
 @media (prefers-reduced-motion:reduce){
-  .hej-title,.hej-form,.hej-valg{opacity:1;transform:none;transition:none}
+  .hej-title,.hej-form{opacity:1;transform:none;transition:none}
 }
 
 @keyframes slideDown{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:none}}
@@ -337,12 +328,18 @@ img,svg,video{display:block}
   *,*::before,*::after{animation:none!important;transition:none!important}
   .char,.info div{opacity:1;transform:none}
 }
-.vm-float-brand{position:fixed;top:14px;left:max(16px,calc(var(--px) - 2px));z-index:90;display:flex;align-items:baseline;gap:.28em;height:48px;color:#fff;font-family:"Fraunces","Times New Roman",serif;font-weight:300;font-variation-settings:"opsz" 144;font-size:clamp(22px,2vw,27px);letter-spacing:-.025em;line-height:48px;text-decoration:none;text-shadow:0 1px 18px rgba(3,3,24,.55),0 0 2px rgba(3,3,24,.35);opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .35s var(--ease),transform .35s var(--ease),visibility 0s .35s}
-.vm-float-brand em{font-style:italic;font-weight:200}
-.vm-float-brand.on{opacity:1;visibility:visible;transform:none;transition:opacity .35s var(--ease),transform .35s var(--ease)}
-.vm-float{position:fixed;top:16px;right:max(16px,calc(var(--px) - 6px));z-index:90;width:48px;height:48px;margin:0;border-radius:50%;background:rgba(15,23,42,.55);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 10px 30px -12px rgba(0,0,0,.5);opacity:0;visibility:hidden;transform:translateY(-8px) scale(.9);transition:opacity .35s var(--ease),transform .35s var(--ease),visibility 0s .35s}
-.vm-float i{width:18px}
-.vm-float.on{opacity:1;visibility:visible;transform:none;transition:opacity .35s var(--ease),transform .35s var(--ease)}
+.bar-links{display:none;gap:clamp(20px,2.4vw,38px)}
+.bar-links a{padding:8px 0;color:rgba(255,255,255,.85);text-decoration:none;transition:color .3s}
+.bar-links a:hover{color:#fff}
+@media (min-width:900px){.bar-links{display:flex}}
+/* Bjælken, der følger med, når man scroller */
+.foelg{position:fixed;inset:0 0 auto;z-index:90;display:flex;align-items:center;justify-content:space-between;gap:20px;height:64px;padding:0 var(--px);background:rgba(3,3,10,.72);-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);box-shadow:inset 0 -1px 0 rgba(255,255,255,.1);color:#fff;font-size:10px;font-weight:500;letter-spacing:.15em;text-transform:uppercase;visibility:hidden;transform:translateY(-100%);transition:transform .35s var(--ease),visibility 0s .35s}
+.foelg.on{visibility:visible;transform:none;transition:transform .35s var(--ease)}
+.foelg-brand{display:flex;align-items:baseline;gap:.28em;font-family:"Fraunces","Times New Roman",serif;font-weight:300;font-variation-settings:"opsz" 144;font-size:clamp(20px,2vw,27px);letter-spacing:-.025em;text-transform:none;white-space:nowrap}
+.foelg-brand em{font-style:italic;font-weight:200}
+.foelg .cta-link{white-space:nowrap}
+.foelg :focus-visible{outline:2px solid #fff;outline-offset:4px}
+@media (max-width:639px){.foelg{gap:12px}.foelg .bar-r{gap:14px}}
 </style>
 <link rel="stylesheet" href="/assets/menu.css">
 <link rel="stylesheet" href="/assets/heatmap-consent.css">
@@ -362,6 +359,7 @@ img,svg,video{display:block}
   <div class="content">
     <header class="bar">
       <a href="/" data-heatmap-id="header-home">Vanta Studio</a>
+      <nav class="bar-links" aria-label="Genveje"><a href="/ydelser">Ydelser</a><a href="/metode">Metode</a><a href="/indsigter">Indsigter</a><a href="/om-vanta">Om Vanta</a><a href="/faq">FAQ</a></nav>
       <div class="bar-r">
         <a class="cta-link" href="/kontakt" data-heatmap-id="header-book">Book en samtale
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
@@ -433,38 +431,8 @@ img,svg,video{display:block}
   <canvas class="hej-canvas" aria-hidden="true"></canvas>
   <div class="hej-copy">
     <p class="hej-label" aria-hidden="true">Hej, og velkommen til Vanta Studio,<br>et digitalt studie drevet af Felix Nylander Justesen</p>
-    <div class="hej-valg" role="tablist" aria-label="Vælg, hvad du vil">
-      <button type="button" role="tab" id="valg-samtale" aria-controls="samtale" aria-selected="true">Book en samtale</button>
-      <button type="button" role="tab" id="valg-analyse" aria-controls="analyse" aria-selected="false" tabindex="-1">Gratis analyse</button>
-    </div>
-    <div id="samtale" role="tabpanel" aria-labelledby="valg-samtale">
-    <h2 class="hej-title" id="hej-titel">Book en kort, uforpligtende samtale</h2>
-    <form class="hej-form" novalidate data-heatmap-ignore>
-      <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
-      <div class="hf-row">
-        <label class="hf-field"><span>Navn</span><input name="navn" type="text" autocomplete="name" required></label>
-        <label class="hf-field"><span>Virksomhed</span><input name="virksomhed" type="text" autocomplete="organization"></label>
-      </div>
-      <div class="hf-row">
-        <label class="hf-field"><span>E-mail</span><input name="email" type="email" autocomplete="email" required></label>
-        <div class="hf-field">
-          <span class="hf-lab"><label for="hf-tlf">Telefon</label>
-            <button class="hf-help" type="button" aria-describedby="hf-tip" aria-label="Hvorfor telefonnummer?">?</button>
-            <span class="hf-tip" id="hf-tip" role="tooltip">Kun nødvendigt, hvis du ønsker at blive ringet op. Ellers svarer vi på mail.</span>
-          </span>
-          <input id="hf-tlf" name="telefon" type="tel" autocomplete="tel" placeholder="Valgfrit">
-        </div>
-      </div>
-      <label class="hf-field"><span>Hvad drømmer I om?</span><textarea name="besked" rows="2"></textarea></label>
-      <button class="hf-send" type="submit">Send forespørgsel
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
-      </button>
-      <p class="hf-done" role="status" aria-live="polite"></p>
-      <p class="hf-privacy">Sådan behandler vi dine oplysninger: <a href="/privacy-policy">privatlivspolitik</a>.</p>
-    </form>
-    </div>
-    <div id="analyse" role="tabpanel" aria-labelledby="valg-analyse" hidden>
-    <h2 class="hej-title" tabindex="-1">Få en gratis analyse af din hjemmeside <span class="an-frist">inden for to timer</span></h2>
+    <div id="analyse">
+    <h2 class="hej-title" id="hej-titel" tabindex="-1">Få en gratis analyse af din hjemmeside <span class="an-frist">inden for to timer</span></h2>
     <p class="an-tekst">Vi gennemgår hjemmesiden og sender dig de vigtigste rettelser på mail: søgeord, SEO, AI-søgning, indhold og automatisering.</p>
     <form class="hej-form" method="post" action="/api/analyse" novalidate data-heatmap-ignore>
       <input type="text" name="emne" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
@@ -475,7 +443,7 @@ img,svg,video{display:block}
       <label class="an-ja"><input name="opfoelgning" type="checkbox"><span>Ja tak, Vanta Studio må også skrive til mig på mail med råd og tilbud om hjemmesider, SEO og AI. Jeg kan altid sige fra igen. (Valgfrit)</span></label>
       <button class="hf-send an-send" type="submit">Send mig analysen</button>
       <p class="hf-done an-status" id="an-status" role="status"></p>
-      <p class="hf-privacy">Analysen bliver lavet automatisk med AI og slutter med, hvad vi kan hjælpe med. Sådan behandler vi dine oplysninger: <a href="/privacy-policy">privatlivspolitik</a>.</p>
+      <p class="hf-privacy">Analysen bliver lavet automatisk med AI og slutter med, hvad vi kan hjælpe med. Sådan behandler vi dine oplysninger: <a href="/privacy-policy">privatlivspolitik</a>. Vil du hellere tale med os? <a href="/kontakt">Book en samtale</a>.</p>
     </form>
     </div>
   </div>
@@ -855,61 +823,6 @@ img,svg,video{display:block}
   var hej = document.getElementById("kontakt");
   vantaFigur(hej, hej.querySelector(".hej-video"), hej.querySelector(".hej-canvas"));
 
-  // Booking-formular: sendes direkte til kontakt@vantastudio.dk via /api/kontakt
-  var form = hej.querySelector(".hej-form");
-  var done = hej.querySelector(".hf-done");
-  var sendBtn = hej.querySelector(".hf-send");
-  form.addEventListener("submit", function (e) {
-    e.preventDefault();
-    var f = form.elements, bad = null;
-    [f.navn, f.email].forEach(function (el) {
-      var ok = el.checkValidity();
-      el.setAttribute("aria-invalid", String(!ok));
-      if (!ok && !bad) bad = el;
-    });
-    if (bad) { bad.focus(); bad.reportValidity(); return; }
-    sendBtn.disabled = true;
-    done.textContent = "Sender …";
-    fetch("/api/kontakt", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "booking", navn: f.navn.value, virksomhed: f.virksomhed.value, email: f.email.value, telefon: f.telefon.value, besked: f.besked.value, website: f.website.value })
-    }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
-      .then(function (j) {
-        if (!j.ok) throw new Error(j.error || "fejl");
-        form.reset();
-        done.textContent = "Tak! Din forespørgsel er sendt. Jeg kontakter dig personligt inden for 24 timer for at aftale et tidspunkt.";
-      })
-      .catch(function () {
-        done.innerHTML = 'Beskeden kunne ikke sendes. Skriv i stedet direkte til <a href="mailto:kontakt@vantastudio.dk" style="color:inherit">kontakt@vantastudio.dk</a>.';
-      })
-      .then(function () { sendBtn.disabled = false; });
-  });
-  // Spørgsmålstegnet kan også tappes på mobil
-  var help = hej.querySelector(".hf-help"), tip = hej.querySelector(".hf-tip");
-  help.addEventListener("click", function () { tip.classList.toggle("show"); });
-  document.addEventListener("click", function (e) { if (e.target !== help) tip.classList.remove("show"); });
-
-  // Skift mellem samtale og analyse
-  var faner = [].slice.call(hej.querySelectorAll(".hej-valg [role=tab]"));
-  function vaelg(fane) {
-    faner.forEach(function (f) {
-      var valgt = f === fane;
-      f.setAttribute("aria-selected", String(valgt));
-      f.tabIndex = valgt ? 0 : -1;
-      document.getElementById(f.getAttribute("aria-controls")).hidden = !valgt;
-    });
-  }
-  faner.forEach(function (fane, i) {
-    fane.addEventListener("click", function () { vaelg(fane); });
-    fane.addEventListener("keydown", function (e) {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-      e.preventDefault();
-      var anden = faner[1 - i];
-      vaelg(anden); anden.focus();
-    });
-  });
-
   var started = false;
   function wake() {
     if (started) return;
@@ -929,8 +842,16 @@ img,svg,video{display:block}
 </script>
 <script src="/assets/botid.js" defer></script>
 <script src="/assets/analyse.js" defer></script>
-<a class="vm-float-brand" href="/" aria-label="Vanta Studio – til forsiden">Vanta <em>Studio</em></a>
-<button class="vm-burger vm-float" type="button" data-vm-open aria-expanded="false" aria-controls="vm" aria-label="Åbn menu"><i></i><i></i><i></i></button>
+<div class="foelg">
+  <a class="foelg-brand" href="/" aria-label="Vanta Studio, til forsiden">Vanta <em>Studio</em></a>
+  <nav class="bar-links" aria-label="Genveje, følger med"><a href="/ydelser">Ydelser</a><a href="/metode">Metode</a><a href="/indsigter">Indsigter</a><a href="/om-vanta">Om Vanta</a><a href="/faq">FAQ</a></nav>
+  <div class="bar-r">
+    <a class="cta-link" href="/kontakt">Book en samtale
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+    </a>
+    <button class="vm-burger" type="button" data-vm-open aria-expanded="false" aria-controls="vm" aria-label="Åbn menu"><i></i><i></i><i></i></button>
+  </div>
+</div>
 <!-- vm:menu -->
 <div class="vm" id="vm" role="dialog" aria-modal="true" aria-label="Menu">
   <div class="vm-top"><a href="/" style="color:inherit;text-decoration:none">Vanta Studio</a><button class="vm-close" type="button" aria-label="Luk menu"><i></i><i></i></button></div>
@@ -945,13 +866,11 @@ img,svg,video{display:block}
 </div>
 <!-- /vm:menu -->
 <script>
-// Flydende menuknap: vises, når topbjælkens egen knap er scrollet ud af syne
+// Bjælken følger med, så snart den øverste er scrollet ud af syne
 (function () {
-  var els = document.querySelectorAll(".vm-float, .vm-float-brand");
-  var onScroll = function () {
-    var on = window.scrollY > window.innerHeight * 0.6;
-    els.forEach(function (el) { el.classList.toggle("on", on); });
-  };
+  var bjaelke = document.querySelector(".foelg");
+  var top = document.querySelector(".bar");
+  var onScroll = function () { bjaelke.classList.toggle("on", top.getBoundingClientRect().bottom < 0); };
   onScroll();
   window.addEventListener("scroll", onScroll, { passive: true });
 })();

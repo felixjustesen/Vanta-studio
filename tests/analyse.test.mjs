@@ -603,9 +603,9 @@ test('formularen står på begge sider med den samme samtykketekst og uden forva
     assert.equal(side.split('/assets/analyse.js').length, 2);
     assert.match(side, /<script src="\/assets\/botid\.js" defer><\/script>\n<script src="\/assets\/analyse\.js" defer><\/script>/); // BotID skal være klar først
   }
-  // Forsiden har formularen bag et skift ved siden af bookingen
+  // Forsiden har formularen i kontaktsektionen
   const forside = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const panel = /<div id="analyse" role="tabpanel"[^>]* hidden>[\s\S]*?<\/form>/.exec(forside)[0];
+  const panel = /<div id="analyse">[\s\S]*?<\/form>/.exec(forside)[0];
   assert.ok(panel.includes(SAMTYKKE)); assert.ok(!/checked|[–—]/.test(panel)); assert.match(panel, /href="\/privacy-policy"/); assert.match(panel, /inden for to timer/);
   for (const navn of ['domaene', 'email', 'opfoelgning', 'emne']) assert.match(panel, new RegExp(`name="${navn}"`));
   assert.match(forside, /<script src="\/assets\/botid\.js" defer><\/script>\n<script src="\/assets\/analyse\.js" defer><\/script>/);
