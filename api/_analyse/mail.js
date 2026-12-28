@@ -1,55 +1,103 @@
 // Mailene. Indholdet skrives som en liste af blokke, så HTML- og tekstudgaven altid siger det samme.
+import { readFileSync } from "node:fs";
 import { LOESNINGER, OMRAADER } from "./fakta.js";
 import { datoTekst, klokken } from "./tid.js";
 
 export const INTERN = "kontakt@vantastudio.dk";
 const SITE = "https://www.vantastudio.dk";
 const VURDERING = { godt: "Godt", kan_forbedres: "Kan forbedres", mangler: "Mangler" };
-const HJAELP = {
-  soegning: { navn: "SEO", url: `${SITE}/ydelser/seo-aeo-geo`, tekst: "Vi retter teknikken og skriver de titler, beskrivelser og sider, der mangler." },
-  ai: { navn: "SEO", url: `${SITE}/ydelser/seo-aeo-geo`, tekst: "Vi retter teknikken og skriver de titler, beskrivelser og sider, der mangler." },
-  hjemmeside: { navn: "Hjemmesider", url: `${SITE}/ydelser/hjemmesider`, tekst: "Vi bygger skræddersyede hjemmesider, hvor det er nemt for kunden at tage kontakt." },
-};
 const forslag = (o) => o.omraade === "automatisering" && LOESNINGER[o.loesning];
-const hjaelpTil = (o) => (forslag(o) ? { navn: forslag(o).navn, url: SITE + forslag(o).sti, tekst: "Vi bygger løsningen, så den passer til din måde at arbejde på." } : HJAELP[o.omraade]);
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // ---------- Blokke ----------
 const SANS = "font-family:Arial,Helvetica,sans-serif;";
 const SERIF = "font-family:Georgia,'Times New Roman',serif;font-weight:normal;";
-const p = (indhold, stil = "") => `<p style="margin:0 0 14px;${SANS}font-size:16px;line-height:1.6;color:#111;${stil}">${indhold}</p>`;
+const p = (indhold, stil = "") => `<p style="margin:0 0 14px;${SANS}font-size:16px;line-height:1.6;color:#2b2b2b;${stil}">${indhold}</p>`;
 const link = (url, tekst) => `<a href="${esc(url)}" style="color:#111;text-decoration:underline">${esc(tekst)}</a>`;
+const tabel = (raekker) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${raekker}</table>`;
+const kort = (s, max) => { // skærer cirka som Google, ved et helt ord
+  const tekst = String(s ?? "").replace(/\s+/g, " ").trim();
+  if (tekst.length <= max) return tekst;
+  const del = tekst.slice(0, max - 3);
+  return `${del.slice(0, del.lastIndexOf(" ") > max / 2 ? del.lastIndexOf(" ") : undefined).replace(/[\s,.:;–-]+$/, "")} ...`;
+};
+
+// Logoet sendes med inde i mailen, så det også vises, når siden ligger bag login
+const LOGO_ID = "vanta-top";
+const LOGO = { filename: "vanta-studio.jpg", content_type: "image/jpeg", content_id: LOGO_ID, content: readFileSync(new URL("./top.jpg", import.meta.url)).toString("base64") };
 
 const BLOK = {
-  h1: ({ t }) => [`<h1 style="margin:0 0 18px;${SERIF}font-size:30px;line-height:1.2;color:#111">${esc(t)}</h1>`, t],
-  h2: ({ t }) => [`<h2 style="margin:34px 0 14px;padding-top:26px;border-top:1px solid #ddd;${SERIF}font-size:23px;line-height:1.25;color:#111">${esc(t)}</h2>`, `\n${t}\n${"-".repeat(Math.min(t.length, 60))}`],
+  h2: ({ t }) => [`<h2 style="margin:0 0 26px;${SERIF}font-size:30px;line-height:1.2;letter-spacing:-.4px;color:#000">${esc(t)}</h2>`, `\n${t}\n${"-".repeat(Math.min(t.length, 60))}`],
   p: ({ t }) => [p(esc(t).replace(/\n/g, "<br>")), t],
-  smaat: ({ t }) => [p(esc(t), "font-size:14px;color:#666;"), t],
-  raad: ({ nr, overskrift, hvorfor, saadan, grundlag }) => [
-    `<h3 style="margin:0 0 6px;${SANS}font-size:17px;line-height:1.4;font-weight:bold;color:#111">${nr}. ${esc(overskrift)}</h3>${p(esc(hvorfor), "margin-bottom:8px;")}${p(`<b>Sådan:</b> ${esc(saadan)}`, "margin-bottom:8px;")}<p style="margin:0 0 24px;padding-left:12px;border-left:2px solid #ccc;${SANS}font-size:14px;line-height:1.55;color:#555">${grundlag.map(esc).join("<br>")}</p>`,
-    `${nr}. ${overskrift}\n${hvorfor}\nSådan: ${saadan}\n${grundlag.join("\n")}\n`],
+  indledning: ({ t }) => [`<p style="margin:0;${SERIF}font-size:21px;line-height:1.5;color:#000">${esc(t)}</p>`, t],
+  smaat: ({ t }) => [p(esc(t), "margin-top:8px;font-size:14px;color:#666;"), t],
+  raad: ({ nr, overskrift, hvorfor, saadan, citat, maalt }) => [
+    tabel(`<tr><td class="nr" width="64" valign="top" style="${SERIF}font-size:52px;line-height:46px;color:#000">${nr}</td><td valign="top" style="padding-bottom:38px"><h3 style="margin:0 0 8px;${SANS}font-size:19px;line-height:1.35;font-weight:bold;color:#000">${esc(overskrift)}</h3>${p(esc(hvorfor))}${p(`<b style="color:#000">Sådan:</b> ${esc(saadan)}`)}${citat
+      ? `<p style="margin:0;${SERIF}font-style:italic;font-size:16px;line-height:1.5;color:#5c5c5c">»${esc(citat.tekst)}«<br><span style="${SANS}font-style:normal;font-size:14px">${esc(citat.fra)}</span></p>`
+      : `<p style="margin:0;${SANS}font-size:14px;line-height:1.55;color:#5c5c5c">${maalt.map(esc).join("<br>")}</p>`}</td></tr>`),
+    `${nr}. ${overskrift}\n${hvorfor}\nSådan: ${saadan}\n${citat ? `»${citat.tekst}«\n${citat.fra}` : maalt.join("\n")}\n`],
+  google: ({ navn, domaene, titel, beskrivelse, ny }) => [
+    `<p style="margin:0 0 8px;${SANS}font-size:15px;font-weight:bold;color:#000">${esc(navn)}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td style="padding:20px 22px;background:#ffffff;border:${ny ? "2px solid #000" : "1px solid #d4d4d0"};border-radius:12px"><p style="margin:0 0 6px;${SANS}font-size:14px;color:#4d5156">${esc(domaene)}</p><p style="margin:0 0 6px;${SANS}font-size:20px;line-height:1.3;color:#1a0dab">${esc(titel)}</p>${beskrivelse ? `<p style="margin:0;${SANS}font-size:14px;line-height:1.55;color:#4d5156">${esc(beskrivelse)}</p>` : ""}</td></tr></table>`,
+    `${navn}\nTitel: ${titel}${beskrivelse ? `\nBeskrivelse: ${beskrivelse}` : ""}`],
+  overblik: ({ raekker }) => [
+    tabel(raekker.map(({ navn, vaerdi, tegn, tekst }) => `<tr><td style="padding:16px 0;border-top:1px solid #dcdcd8">${tabel(`<tr><td valign="top" style="${SANS}font-size:16px;line-height:1.4;font-weight:bold;color:#000">${esc(navn)}</td><td align="right" valign="top" style="padding-left:12px;${SANS}font-size:15px;line-height:1.5;color:#000">${tegn ? `${tegn}&nbsp; ` : ""}${esc(vaerdi)}</td></tr>`)}${tekst ? `<div style="padding-top:6px;${SANS}font-size:16px;line-height:1.55;color:#2b2b2b">${esc(tekst)}</div>` : ""}</td></tr>`).join("")),
+    raekker.map(({ navn, vaerdi, tekst }) => `${navn}: ${vaerdi}${tekst ? `\n${tekst}` : ""}`).join("\n\n")],
+  soegninger: ({ liste }) => [
+    tabel(liste.map(({ soegning, hvorfor }) => `<tr><td style="padding:16px 0;border-top:1px solid #dcdcd8"><p style="margin:0 0 4px;${SERIF}font-size:21px;line-height:1.35;color:#000">${esc(soegning)}</p><p style="margin:0;${SANS}font-size:15px;line-height:1.55;color:#4a4a4a">${esc(hvorfor)}</p></td></tr>`).join("")),
+    liste.map(({ soegning, hvorfor }) => `* ${soegning}: ${hvorfor}`).join("\n")],
   par: ({ navn, vaerdi, tekst }) => [
     p(`<b>${esc(navn)}:</b> ${esc(vaerdi)}${tekst ? `<br>${esc(tekst)}` : ""}`, "margin-bottom:12px;"),
     `${navn}: ${vaerdi}${tekst ? `\n${tekst}` : ""}`],
   punkter: ({ punkter }) => [
-    `<ul style="margin:0 0 14px;padding:0 0 0 20px">${punkter.map(({ fed, t, url }) => `<li style="margin:0 0 9px;${SANS}font-size:16px;line-height:1.6;color:#111">${fed ? `${url ? link(url, fed) : `<b>${esc(fed)}</b>`}: ` : ""}${esc(t)}</li>`).join("")}</ul>`,
-    punkter.map(({ fed, t, url }) => `* ${fed ? `${fed}: ` : ""}${t}${url ? ` ${url}` : ""}`).join("\n")],
+    `<ul style="margin:0 0 14px;padding:0 0 0 20px">${punkter.map(({ fed, t }) => `<li style="margin:0 0 9px;${SANS}font-size:16px;line-height:1.6;color:#2b2b2b">${fed ? `<b>${esc(fed)}</b>: ` : ""}${esc(t)}</li>`).join("")}</ul>`,
+    punkter.map(({ fed, t }) => `* ${fed ? `${fed}: ` : ""}${t}`).join("\n")],
   knapper: ({ knapper }) => [
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px"><tr>${knapper.map(({ t, url, let: lys }) => `<td style="padding:0 10px 0 0"><a href="${esc(url)}" style="display:inline-block;padding:12px 22px;border:1px solid #111;border-radius:999px;background:${lys ? "#fff" : "#111"};color:${lys ? "#111" : "#fff"};${SANS}font-size:15px;text-decoration:none">${esc(t)}</a></td>`).join("")}</tr></table>`,
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 24px"><tr>${knapper.map(({ t, url, let: lys }) => `<td style="padding:0 10px 0 0"><a href="${esc(url)}" style="display:inline-block;padding:13px 24px;border:1px solid #000;border-radius:99px;background:${lys ? "#fff" : "#000"};color:${lys ? "#000" : "#fff"};${SANS}font-size:15px;font-weight:bold;text-decoration:none">${esc(t)}</a></td>`).join("")}</tr></table>`,
     knapper.map(({ t, url }) => `${t}: ${url}`).join("\n")],
-  linje: ({ foer, t, url, efter }) => [p(`${esc(foer)}${link(url, t)}${esc(efter)}`), `${foer}${t}${efter} ${url}`],
-  bund: ({ t, url, linktekst }) => [
-    `<p style="margin:34px 0 0;padding-top:20px;border-top:1px solid #ddd;${SANS}font-size:13px;line-height:1.6;color:#666">${esc(t)} ${link(url, linktekst)}.</p>`,
-    `\n${t} ${linktekst}: ${url}`],
-  skel: ({ t }) => [`<p style="margin:36px 0 24px;padding:10px 14px;background:#f0f0ee;${SANS}font-size:14px;color:#333">${esc(t)}</p>`, `\n==== ${t} ====\n`],
   test: ({ t }) => [`<p style="margin:0 0 24px;padding:12px 14px;border:1px solid #111;${SANS}font-size:14px;line-height:1.5;color:#111"><b>Testversion.</b> ${esc(t)}</p>`, `[Testversion. ${t}]`],
 };
 
+// Blokke, der fylder hele mailens bredde. Resten bliver samlet i hvide afsnit
+const raekke = (indhold, bund, luft) => `<tr><td class="k" style="padding:${luft};background:${bund}">${indhold}</td></tr>`;
+const BRED = {
+  /** Med `domaene` er det toppen af kundens mail: logo og domænet på sin egen linje */
+  top: ({ t, domaene, under }) => {
+    const [stor, klasse] = !domaene ? [34, "h2"] : domaene.length <= 16 ? [44, "h1"] : domaene.length <= 24 ? [36, "h2"] : [31, "h3"];
+    return [
+      (domaene ? `<tr><td style="background:#000000"><img src="cid:${LOGO_ID}" width="640" alt="Vanta Studio" style="display:block;width:100%;height:auto;border:0;${SERIF}font-size:22px;color:#ffffff"></td></tr>` : "")
+      + raekke(`<h1 class="${klasse}" style="margin:0;${SERIF}font-size:${stor}px;line-height:1.1;letter-spacing:-.8px;color:#ffffff;word-break:break-word">${esc(t)}${domaene ? `<br>${esc(domaene)}` : ""}</h1>${under ? `<p style="margin:18px 0 0;${SANS}font-size:16px;line-height:1.6;color:#c9c9c9">${esc(under)}</p>` : ""}`, "#000000", domaene ? "8px 44px 48px" : "40px 44px"),
+      `${t}${domaene ? ` ${domaene}` : ""}${under ? `\n${under}` : ""}`];
+  },
+  graa: ({ blokke }) => {
+    const dele = blokke.map((b) => BLOK[b.type](b));
+    return [raekke(dele.map(([h]) => h).join(""), "#f1f1ee", "44px 44px 20px"), dele.map(([, t]) => t).join("\n\n")];
+  },
+  slut: ({ overskrift, t, knap, url }) => [
+    raekke(`<h2 style="margin:0 0 14px;${SERIF}font-size:32px;line-height:1.2;color:#ffffff">${esc(overskrift)}</h2><p style="margin:0 0 26px;${SANS}font-size:16px;line-height:1.6;color:#d6d6d6">${esc(t)}</p><a href="${esc(url)}" style="display:inline-block;padding:16px 30px;border-radius:99px;background:#ffffff;color:#000000;${SANS}font-size:16px;font-weight:bold;text-decoration:none">${esc(knap)}</a>`, "#000000", "48px 44px 50px"),
+    `\n${overskrift}\n${t}\n${knap}: ${url}`],
+  bund: ({ t, url, linktekst }) => [raekke(`<p style="margin:0;${SANS}font-size:13px;line-height:1.6;color:#666666">${esc(t)} ${link(url, linktekst)}.</p>`, "#f1f1ee", "28px 44px 34px"), `\n${t} ${linktekst}: ${url}`],
+  skel: ({ t }) => [raekke(`<p style="margin:0;${SANS}font-size:15px;font-weight:bold;color:#000">${esc(t)}</p>`, "#e4e4e0", "28px 44px"), `\n==== ${t} ====\n`],
+};
+
 function saml({ emne, forhaandsvisning, blokke }) {
-  const dele = blokke.filter(Boolean).map((b) => BLOK[b.type](b));
-  const html = `<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(emne)}</title></head><body style="margin:0;padding:0;background:#f3f3f1"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(forhaandsvisning)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f3f3f1"><tr><td align="center" style="padding:24px 10px"><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#fff"><tr><td style="padding:18px 28px;background:#000;${SANS}font-size:12px;letter-spacing:3px;color:#fff">VANTA STUDIO</td></tr><tr><td style="padding:32px 28px 36px">${dele.map(([h]) => h).join("")}</td></tr></table></td></tr></table></body></html>`;
-  return { subject: emne, html, text: dele.map(([, t]) => t).join("\n\n").replace(/\n{3,}/g, "\n\n").trim() };
+  const html = []; const tekst = []; let hvid = null;
+  const luk = () => { if (hvid) html.push(raekke(hvid.join(""), "#ffffff", "48px 44px 40px")); hvid = null; };
+  for (const b of blokke.filter(Boolean)) {
+    const [h, t] = (BRED[b.type] || BLOK[b.type])(b);
+    tekst.push(t);
+    if (BRED[b.type]) { luk(); html.push(h); continue; }
+    if (hvid && b.type === "h2") hvid.push('<div style="height:44px;line-height:44px;font-size:0">&nbsp;</div>');
+    (hvid ||= []).push(h);
+  }
+  luk();
+  const krop = html.join("");
+  return {
+    subject: emne,
+    html: `<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(emne)}</title><style>@media(max-width:560px){.k{padding-left:24px!important;padding-right:24px!important}.nr{width:44px!important;font-size:42px!important}.h1{font-size:36px!important}.h2{font-size:27px!important}.h3{font-size:22px!important}}</style></head><body style="margin:0;padding:0;background:#e4e4e0"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(forhaandsvisning)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#e4e4e0"><tr><td align="center"><table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:640px;background:#ffffff">${krop}</table></td></tr></table></body></html>`,
+    text: tekst.join("\n\n").replace(/\n{3,}/g, "\n\n").trim(),
+    ...(krop.includes(`cid:${LOGO_ID}`) && { attachments: [LOGO] }),
+  };
 }
 
 // ---------- Mailene til kunden ----------
@@ -60,38 +108,33 @@ function kundeblokke({ analyse, fakta, laest, nu }) {
   const maalt = new Map(fakta.map((f) => [f.id, f.tekst]));
   const n = laest.sider.length;
   const { vigtigst, forside, omraader, soegninger, styrker } = analyse;
-  const hjaelp = [...new Map(omraader.filter((o) => o.vurdering !== "godt").map((o) => [hjaelpTil(o).navn, hjaelpTil(o)])).values()];
+  const nuvaerende = laest.sider.find((s) => s.sti === "/") || laest.sider[0];
+  const iDag = { titel: kort(nuvaerende.titel, 60), beskrivelse: kort(nuvaerende.beskrivelse, 155) };
+  const google = (navn, { titel, beskrivelse }, ny) => ({ type: "google", navn, ny, domaene: laest.domaene, titel: titel || "Siden har ingen titel", beskrivelse: beskrivelse || (ny ? "" : "Siden har ingen beskrivelse, så Google vælger selv en tekst.") });
   return [
-    { type: "h1", t: `Din analyse af ${laest.domaene}` },
-    { type: "p", t: "Hej" },
-    { type: "p", t: analyse.indledning },
-    { type: "smaat", t: `Vi læste ${n === 1 ? "forsiden" : `${n} sider`} den ${datoTekst(nu)} kl. ${klokken(nu)}. Under hvert råd kan du se, hvad vi bygger det på.` },
+    { type: "top", t: "Din analyse af", domaene: laest.domaene, under: `Vi læste ${n === 1 ? "forsiden" : `${n} sider`} den ${datoTekst(nu)}.` },
+    { type: "indledning", t: analyse.indledning },
     { type: "h2", t: "Det ville vi rette først" },
-    ...vigtigst.map((r, i) => ({ type: "raad", nr: i + 1, ...r, grundlag: [
-      ...(r.citat ? [`Set på ${r.citat.sti === "/" ? "forsiden" : r.citat.sti}: "${r.citat.tekst}"`] : []),
-      ...r.fakta.slice(0, r.citat ? 2 : 3).map((id) => `Målt: ${maalt.get(id)}`),
-    ] })),
-    ...(forside.titel || forside.beskrivelse ? [
-      { type: "h2", t: "Forslag til forsiden i Google" },
-      { type: "p", t: "Titel og beskrivelse er det, kunderne ser i søgeresultatet. Du kan bruge forslaget, som det er, eller rette det til." },
-      forside.titel && { type: "par", navn: "Titel", vaerdi: forside.titel },
-      forside.beskrivelse && { type: "par", navn: "Beskrivelse", vaerdi: forside.beskrivelse },
-    ] : []),
+    ...vigtigst.map((r, i) => ({ type: "raad", nr: i + 1, overskrift: r.overskrift, hvorfor: r.hvorfor, saadan: r.saadan,
+      citat: r.citat && { tekst: r.citat.tekst, fra: r.citat.sti === "/" ? "Fra forsiden" : `Fra siden ${r.citat.sti}` },
+      maalt: r.fakta.slice(0, 2).map((id) => `Målt: ${maalt.get(id)}`) })),
+    (forside.titel || forside.beskrivelse) && { type: "graa", blokke: [
+      { type: "h2", t: "Sådan kan du se ud i Google" },
+      google("I dag", iDag),
+      google("Vores forslag", { titel: forside.titel || iDag.titel, beskrivelse: forside.beskrivelse || iDag.beskrivelse }, true),
+    ] },
     { type: "h2", t: "Overblik" },
-    ...omraader.map((o) => ({ type: "par", navn: OMRAADER[o.omraade], vaerdi: forslag(o) ? `Vi foreslår ${forslag(o).forslag}` : VURDERING[o.vurdering], tekst: o.tekst })),
-    ...(soegninger.nu.length || soegninger.forslag.length ? [
-      { type: "h2", t: "Søgeord" },
-      soegninger.nu.length && { type: "par", navn: "Det går siden efter i dag", vaerdi: soegninger.nu.join(", ") },
-      soegninger.forslag.length && { type: "p", t: "Søgninger, som siderne ikke svarer tydeligt på endnu:" },
-      soegninger.forslag.length && { type: "punkter", punkter: soegninger.forslag.map((f) => ({ fed: f.soegning, t: f.hvorfor })) },
+    { type: "overblik", raekker: omraader.map((o) => (forslag(o)
+      ? { navn: OMRAADER[o.omraade], vaerdi: `Forslag: ${forslag(o).forslag}`, tekst: o.tekst }
+      : { navn: OMRAADER[o.omraade], vaerdi: VURDERING[o.vurdering], tegn: o.vurdering === "godt" ? "&#9679;" : "&#9675;", tekst: o.vurdering === "godt" ? "" : o.tekst })) },
+    ...(soegninger.forslag.length ? [
+      { type: "h2", t: "Søgninger, du kan svare bedre på" },
+      { type: "soegninger", liste: soegninger.forslag },
       { type: "smaat", t: "Forslagene bygger på teksten på din side. Vi har ikke målt, hvor mange der søger på dem." },
     ] : []),
-    ...(styrker.length ? [{ type: "h2", t: "Det virker allerede" }, { type: "punkter", punkter: styrker.map((s) => ({ t: s.tekst })) }] : []),
-    { type: "h2", t: "Det kan vi hjælpe med" },
-    hjaelp.length && { type: "punkter", punkter: hjaelp.map((h) => ({ fed: h.navn, url: h.url, t: h.tekst })) },
-    { type: "linje", foer: "Du kan svare på denne mail, hvis du har spørgsmål, eller ", t: "booke en uforpligtende samtale", url: `${SITE}/kontakt`, efter: "." },
-    { type: "p", t: "Venlig hilsen\nVanta Studio" },
-    bund(" Analysen er lavet automatisk med AI ud fra målinger af siden, og den kan indeholde fejl."),
+    ...(styrker.length ? [{ type: "h2", t: "Det virker allerede" }, ...styrker.map((s) => ({ type: "p", t: s.tekst }))] : []),
+    { type: "slut", overskrift: "Skal vi hjælpe dig med det?", t: "Svar på denne mail, eller book en uforpligtende samtale. Vi svarer inden for 24 timer.", knap: "Book en samtale", url: `${SITE}/kontakt` },
+    bund(" Analysen er lavet automatisk med AI og kan indeholde fejl."),
   ];
 }
 
@@ -105,7 +148,7 @@ export function kundemail({ test, lead, ...data }) {
 
 /** Når analysen ikke kan laves. Kunden får aldrig den tekniske grund, kun hvad der sker nu. */
 const beskedblokke = ({ lead, ulaeselig }) => [
-  { type: "h1", t: `Din analyse af ${lead.vist} tager lidt længere` },
+  { type: "top", t: "Vi skal bruge lidt længere tid på", domaene: lead.vist },
   { type: "p", t: "Hej" },
   { type: "p", t: `Du har bestilt en analyse af ${lead.vist}. Vores program kunne ikke ${ulaeselig ? "læse nok på siden, så nu gennemgår vi den selv" : "lave den færdig, så nu gennemgår vi siden selv"} og skriver til dig inden for 24 timer.` },
   ulaeselig && { type: "p", t: "Det kan ske, hvis siden er ny, er ved at blive bygget om eller ikke lukker automatiske programmer ind. Er adressen skrevet forkert, så svar på denne mail med den rigtige." },
@@ -139,7 +182,7 @@ export function godkendelsesmail({ test, lead, frist, sendes, links, hastighed, 
     emne: `${test ? "[TEST] " : ""}Analyse af ${domaene}, sendes kl. ${klokken(sendes)}`,
     forhaandsvisning: `Den bliver sendt kl. ${klokken(sendes)}, hvis du ikke gør noget.`,
     blokke: [
-      { type: "h1", t: `Analysen af ${domaene} er klar` },
+      { type: "top", t: `Analysen af ${domaene} er klar` },
       { type: "p", t: `Den bliver sendt automatisk kl. ${klokken(sendes)}, hvis du ikke gør noget. Læs den nederst i mailen.` },
       styrknapper(links),
       interntest(test, lead),
@@ -162,7 +205,7 @@ export function fejlmail({ test, domaene, lead, frist, grund, fakta = [], besked
     emne: `${test ? "[TEST] " : ""}Analysen af ${domaene} kunne ikke laves`,
     forhaandsvisning: grund,
     blokke: [
-      { type: "h1", t: `Analysen af ${domaene} kunne ikke laves` },
+      { type: "top", t: `Analysen af ${domaene} kunne ikke laves` },
       { type: "p", t: grund },
       ...(besked ? [
         { type: "p", t: `Kunden får en kort mail kl. ${klokken(besked.sendes)} om, at Vanta Studio selv gennemgår siden og skriver inden for 24 timer. Husk at gøre det. Svarer du på denne mail, går svaret til kunden.` },
@@ -192,7 +235,7 @@ export function sikkerhedsmail({ test, domaene, lead, frist }) {
     emne: sikkerhedsemne(test, domaene),
     forhaandsvisning: `Kunden venter svar senest kl. ${klokken(frist)}.`,
     blokke: [
-      { type: "h1", t: `Analysen af ${domaene} blev ikke færdig` },
+      { type: "top", t: `Analysen af ${domaene} blev ikke færdig` },
       { type: "p", t: "Den gik i stå undervejs. Har du allerede fået en mail med analysen eller en fejl, kan du se bort fra denne." },
       { type: "p", t: `Ellers venter kunden svar senest kl. ${klokken(frist)}. Svar på denne mail for at skrive til kunden.` },
       ...leadblokke(lead, frist),
@@ -206,7 +249,7 @@ export function loftmail({ test }) {
     emne: `${test ? "[TEST] " : ""}Dagens grænse for analyser er nået`,
     forhaandsvisning: "Formularen siger nej til flere analyser lige nu.",
     blokke: [
-      { type: "h1", t: "Dagens grænse for analyser er nået" },
+      { type: "top", t: "Dagens grænse for analyser er nået" },
       { type: "p", t: `Der er bestilt så mange analyser, at formularen siger nej til flere for en tid. Besøgende bliver bedt om at skrive til ${INTERN} i stedet.` },
       { type: "p", t: "Se bestillingerne igennem i indbakken. Er det rigtige kunder, kan grænsen sættes op. Er det misbrug, har grænsen gjort sit arbejde." },
       { type: "smaat", t: "Du får højst denne mail én gang om dagen." },

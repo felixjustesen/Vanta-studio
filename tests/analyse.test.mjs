@@ -265,12 +265,11 @@ test('overblikket må også bygge på et ordret citat, men ikke på et, der ikke
   for (const citat of [undefined, { sti: '', tekst: '' }, { sti: '/priser', tekst: 'Klipning fra 99 kr.' }]) assert.equal(tekst(citat), undefined);
 });
 
-test('løsningen i mailen peger på den rigtige side, og uden et forslag er emnet helt væk', async () => {
+test('mailen nævner den valgte løsning, og uden et forslag er emnet helt væk', async () => {
   const mail = async (automatisering) => { const a = opret({ claude: falskClaude({ svar: { ...GODT_SVAR, automatisering } }) }); await a.kald(); await a.faerdig(); return a.resend.kald.filter((k) => k.sti === '/emails')[1].body.text; };
   const med = await mail({ loesning: 'automatisk genbooking', tekst: 'Kunden kan få en besked, når det er tid til næste klip.' });
-  assert.match(med, /Automatisering: Vi foreslår automatisk genbooking\nKunden kan få/); assert.match(med, /\* Automatisk genbooking: Vi bygger løsningen.* https:\/\/www\.vantastudio\.dk\/loesninger\/automatisk-genbooking/);
+  assert.match(med, /Automatisering: Forslag: automatisk genbooking\nKunden kan få/);
   assert.doesNotMatch(await mail({ loesning: 'ingen', tekst: '' }), /booking|chat|automatisering|påmind/i);
-  for (const { sti } of Object.values(LOESNINGER)) assert.ok(fs.existsSync(new URL(`..${sti}.html`, import.meta.url)), sti);
 });
 
 test('korrekturen retter små slåfejl, men aldrig tal, navne fra siden eller meningen', async () => {
@@ -344,7 +343,7 @@ test('testudgaven sender aldrig noget til kunden', async () => {
   assert.equal(mails[1].body.reply_to, INTERN); assert.equal(mails[2].body.scheduled_at, undefined); assert.equal(mails[2].body.reply_to, KUNDE);
   assert.match(mails[2].body.text, /Må få råd og tilbud bagefter: Ja/); assert.ok(mails[2].body.text.includes(SAMTYKKE));
   assert.match(mails[2].body.text, /cirka 0,12 dollar/); // begge kald tæller med
-  assert.match(mails[1].body.text, /Automatisering: Vi foreslår online booking\nOnline booking ville spare dig for opkald\./);
+  assert.match(mails[1].body.text, /Automatisering: Forslag: online booking\nOnline booking ville spare dig for opkald\./);
   assert.equal(new Set(mails.map((m) => m.headers['Idempotency-Key'])).size, 3);
   assert.equal(a.resend.kald.at(-1).sti, '/emails/00000000-0000-4000-8000-000000000001/cancel');
 });
@@ -541,11 +540,26 @@ test('tællingen læser videre i Resend, men kun et døgn tilbage, og fejler den
   const r = await spaerret.kald(); assert.equal(r.kode, 502); assert.match(r.body.error, /kontakt@vantastudio\.dk/); assert.equal(spaerret.resend.kald.length + spaerret.job.length, 0);
 });
 
+test('logoet følger med i mails med kundens udgave, og Google-boksen viser siden i dag', async () => {
+  const lang = 'Salon Saks er en frisør midt i Odense, hvor både herrer, damer og børn kan blive klippet uden at vente';
+  const kør = async (forside) => { const a = opret({ hentImpl: falskHent({ ...SIDER, '/': forside }) }); await a.kald(); await a.faerdig(); return a.resend.kald.filter((k) => k.sti === '/emails').map((k) => k.body); };
+  const [sikkerhed, kunde, godkend] = await kør(html(lang, `<h1>Frisør i Odense</h1><p>${ORD}</p>`, `<meta name="description" content="${lang}. ${lang}.">`));
+  assert.equal(sikkerhed.attachments, undefined); assert.ok(!sikkerhed.html.includes('cid:'));
+  for (const m of [kunde, godkend]) {
+    assert.equal(m.attachments.length, 1); assert.ok(m.html.includes(`cid:${m.attachments[0].content_id}`));
+    assert.equal(Buffer.from(m.attachments[0].content, 'base64').subarray(0, 3).toString('hex'), 'ffd8ff');
+  }
+  const [, titel, beskrivelse] = kunde.text.match(/I dag\nTitel: (.+)\nBeskrivelse: (.+)/);
+  assert.ok(titel.length <= 60 && titel.endsWith(' ...') && lang.startsWith(titel.slice(0, -4)), titel);
+  assert.ok(beskrivelse.length <= 155 && beskrivelse.endsWith(' ...'), beskrivelse);
+  const [, uden] = await kør(SIDER['/']); assert.match(uden.text, /I dag\nTitel: Forside\nBeskrivelse: Siden har ingen beskrivelse/); assert.doesNotMatch(uden.text.split('Vores forslag')[1], /har ingen beskrivelse/);
+});
+
 test('mailen gengiver aldrig HTML fra den analyserede side', async () => {
   const ond = { ...SIDER, '/': html('Forside', `<h1>&lt;img src=x onerror=alert(1)&gt; Frisør</h1><p>${ORD}</p>`, '<meta name="description" content="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;">') };
   const svar = structuredClone(GODT_SVAR); svar.vigtigst[0].hvorfor = 'Se <a href="x">her</a> & nu.';
   const a = opret({ hentImpl: falskHent(ond), claude: falskClaude({ svar }) }); await a.kald(); await a.faerdig();
-  for (const m of a.resend.kald.filter((k) => k.body)) assert.ok(!/<script|<img|onerror=alert\(1\)>|<a href="x"/.test(m.body.html), m.body.subject);
+  for (const m of a.resend.kald.filter((k) => k.body)) assert.ok(!/<script|<img|onerror=alert\(1\)>|<a href="x"/.test(m.body.html.replace(/<img src="cid:vanta-top"[^<>]*>/, '')), m.body.subject);
 });
 
 // ---------- "Send nu" og "Stop" ----------

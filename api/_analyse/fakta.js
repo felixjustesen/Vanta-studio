@@ -14,14 +14,14 @@ export const OMRAADER = {
 // Det eneste, analysen må anbefale inden for automatisering: noget, Vanta Studio selv bygger.
 // Skal en af løsningerne ikke længere foreslås, er det nok at slette linjen her.
 export const LOESNINGER = {
-  "online booking": { navn: "Online booking", forslag: "online booking", sti: "/ydelser/ai-automatisering" },
-  "chatbot": { navn: "AI-chatbot", forslag: "en chatbot", sti: "/loesninger/ai-chatbot" },
-  "påmindelser om aftaler": { navn: "Bookingpåmindelser", forslag: "automatiske påmindelser", sti: "/loesninger/bookingpaamindelser" },
-  "automatisk genbooking": { navn: "Automatisk genbooking", forslag: "automatisk genbooking", sti: "/loesninger/automatisk-genbooking" },
-  "opfølgning på kunder": { navn: "Kundeopfølgning", forslag: "automatisk opfølgning på kunder", sti: "/loesninger/kundeopfoelgning" },
-  "sortering af mails": { navn: "Sortering af mails", forslag: "sortering af mails med udkast til svar", sti: "/ydelser/ai-automatisering" },
-  "kundesystem": { navn: "Kundesystem (CRM)", forslag: "et kundesystem (CRM)", sti: "/ydelser/integrationer" },
-  "integration mellem systemer": { navn: "Integrationer", forslag: "en integration mellem dine systemer", sti: "/ydelser/integrationer" },
+  "online booking": { forslag: "online booking" },
+  "chatbot": { forslag: "en chatbot" },
+  "påmindelser om aftaler": { forslag: "automatiske påmindelser" },
+  "automatisk genbooking": { forslag: "automatisk genbooking" },
+  "opfølgning på kunder": { forslag: "automatisk opfølgning på kunder" },
+  "sortering af mails": { forslag: "sortering af mails med udkast til svar" },
+  "kundesystem": { forslag: "et kundesystem (CRM)" },
+  "integration mellem systemer": { forslag: "en integration mellem dine systemer" },
 };
 
 // Robotter, som AI-tjenester og søgemaskiner bruger til at finde sider at vise eller henvise til
