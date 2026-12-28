@@ -355,6 +355,8 @@ test('kun produktion med ANALYSE_LIVE=1 sender til kunden', async () => {
   const [sikkerhed, kunde, godkend] = live.resend.kald.map((k) => k.body);
   assert.deepEqual([sikkerhed.to, kunde.to, godkend.to], [[INTERN], [KUNDE], [INTERN]]);
   assert.equal(kunde.subject, 'Din analyse af salonsaks.dk'); assert.ok(!/test/i.test(kunde.text)); assert.ok(!kunde.text.includes(KUNDE));
+  for (const del of [kunde.text, kunde.html]) { assert.match(del, /lavet med vores eget AI-værktøj\. Den kan indeholde fejl, så skriv til os, hvis noget ikke passer\./); assert.doesNotMatch(del, /lavet automatisk/); }
+  assert.equal(kunde.reply_to, INTERN);
   assert.match(godkend.text, /https:\/\/www\.vantastudio\.dk\/api\/analyse-styr\?h=send/);
   await live.kald({}, { headers: h }); // dobbeltklik
   assert.equal(live.job.length, 1);
@@ -388,7 +390,7 @@ for (const [navn, valg, grund] of [
     assert.equal(mails.length, 3); const [, besked, fejl] = mails;
     assert.deepEqual([besked.to, besked.reply_to, besked.scheduled_at], [[INTERN], INTERN, '2026-12-28T15:35:00.000Z']);
     assert.equal(besked.subject, '[TEST] Din analyse af salonsaks.dk tager lidt længere'); assert.match(besked.text, /inden for 24 timer/);
-    assert.doesNotMatch(besked.text, grund); assert.doesNotMatch(besked.text, /Claude|nøgle|ANTHROPIC|JavaScript|lavet automatisk med AI/); assert.doesNotMatch(besked.text, /[–—]/);
+    assert.doesNotMatch(besked.text, grund); assert.doesNotMatch(besked.text, /Claude|nøgle|ANTHROPIC|JavaScript|lavet med vores eget AI-værktøj/); assert.doesNotMatch(besked.text, /[–—]/);
     assert.equal(/adressen skrevet forkert/.test(besked.text), navn === 'siden ikke kan læses');
     assert.match(fejl.subject, /kunne ikke laves/); assert.match(fejl.text, grund); assert.equal(fejl.reply_to, KUNDE); assert.equal(fejl.scheduled_at, undefined);
     assert.match(fejl.text, /Kunden får en kort mail kl\. 16:35/); assert.doesNotMatch(fejl.text, /har ikke fået noget/);

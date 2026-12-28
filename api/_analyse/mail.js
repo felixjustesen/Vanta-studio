@@ -134,7 +134,7 @@ function kundeblokke({ analyse, fakta, laest, nu }) {
     ] : []),
     ...(styrker.length ? [{ type: "h2", t: "Det virker allerede" }, ...styrker.map((s) => ({ type: "p", t: s.tekst }))] : []),
     { type: "slut", overskrift: "Skal vi hjælpe dig med det?", t: "Svar på denne mail, eller book en uforpligtende samtale. Vi svarer inden for 24 timer.", knap: "Book en samtale", url: `${SITE}/kontakt` },
-    bund(" Analysen er lavet automatisk med AI og kan indeholde fejl."),
+    bund(" Analysen er lavet med vores eget AI-værktøj. Den kan indeholde fejl, så skriv til os, hvis noget ikke passer."),
   ];
 }
 
