@@ -148,6 +148,7 @@
 </ul>
 <h3>Når du bestiller en gratis analyse</h3>
 <p>Du skriver adressen på din hjemmeside og din e-mailadresse. Vi gemmer også, hvornår du bestilte analysen, og om du har sagt ja til at få råd og tilbud bagefter. Et program læser derefter op til 14 offentlige sider på hjemmesiden. Står der personoplysninger på dem, for eksempel navne på medarbejdere, er de med i den tekst, der bliver analyseret.</p>
+<p>Når du sender formularen, undersøger vores hostingudbyder Vercel tekniske oplysninger om din browser for at se, om bestillingen kommer fra en robot.</p>
 <h3>Når en samtale aftales</h3>
 <p>Det tidspunkt, der aftales, når vi kontakter dig, og eventuelle noter fra samtalen.</p>
 <h3>Når du skriver til os</h3>
@@ -163,7 +164,7 @@
 <li><strong>At sende dig råd og tilbud på e-mail,</strong> hvis du har sagt ja til det, da du bestilte analysen. Grundlaget er dit samtykke (art. 6, stk. 1, litra a). Du kan trække det tilbage når som helst ved at skrive til <a href="mailto:kontakt@vantastudio.dk">kontakt@vantastudio.dk</a>.</li>
 <li><strong>At levere en aftalt ydelse.</strong> Når der er indgået en aftale, behandles oplysningerne for at opfylde den (art. 6, stk. 1, litra b).</li>
 <li><strong>At overholde lovkrav,</strong> fx bogføringsloven, når der er udstedt faktura (art. 6, stk. 1, litra c).</li>
-<li><strong>At drive og beskytte hjemmesiden,</strong> herunder serverlogs og spamfiltrering (art. 6, stk. 1, litra f).</li>
+<li><strong>At drive og beskytte hjemmesiden,</strong> herunder serverlogs, spamfiltrering og kontrol mod robotter og misbrug (art. 6, stk. 1, litra f).</li>
 </ul>
 <p>Vi bruger kun din e-mail til råd og tilbud, hvis du har sagt ja til det. Vi bruger ikke dine oplysninger til profilering eller automatiske afgørelser, og vi sælger dem ikke.</p>
 
@@ -177,15 +178,16 @@
 <h3>Når du bestiller en gratis analyse</h3>
 <ol>
 <li>Adressen på hjemmesiden og din e-mail overføres krypteret til en serverfunktion. De gemmes ikke i en database.</li>
+<li>Funktionen kontrollerer, at bestillingen ikke kommer fra en robot, og at der ikke er bestilt for mange analyser til den samme e-mail det seneste døgn. Bliver din bestilling afvist ved en fejl, så skriv til <a href="mailto:kontakt@vantastudio.dk">kontakt@vantastudio.dk</a>.</li>
 <li>Funktionen læser hjemmesidens offentlige sider og måler hastigheden med Google PageSpeed Insights.</li>
 <li>Teksten fra siderne og målingerne sendes til AI-tjenesten Claude, som skriver analysen. Din e-mail bliver ikke sendt med.</li>
-<li>Du får analysen på e-mail via Resend. Vi får en kopi sammen med din e-mail og kan stoppe analysen, hvis der er fejl i den.</li>
+<li>Du får analysen på e-mail via Resend. Vi får en kopi sammen med din e-mail og kan stoppe analysen, hvis der er fejl i den. Kan analysen ikke laves, får du i stedet en kort mail om, at vi selv gennemgår hjemmesiden.</li>
 </ol>
 
 <h2 class="serif">5. Databehandlere og andre modtagere</h2>
 <p>Vi bruger følgende tjenester til at drive hjemmesiden og modtage henvendelser:</p>
 <ul>
-<li><strong>Vercel Inc.</strong> (USA): hosting af hjemmesiden og serverfunktionerne, herunder serverlogs.</li>
+<li><strong>Vercel Inc.</strong> (USA): hosting af hjemmesiden og serverfunktionerne, herunder serverlogs og kontrol mod robotter (Vercel BotID).</li>
 <li><strong>Resend</strong> (USA): afsendelse af e-mails fra formularerne til vores indbakke og af den analyse, du har bestilt.</li>
 <li><strong>Anthropic</strong> (USA): AI-tjenesten Claude, der skriver analysen ud fra teksten på den hjemmeside, du har oplyst. Anthropic gemmer som udgangspunkt teksten i op til 30 dage og må ikke træne sine modeller på den.</li>
 <li><strong>Google</strong> (USA): PageSpeed Insights, der måler hjemmesidens hastighed. Google får kun adressen på hjemmesiden.</li>

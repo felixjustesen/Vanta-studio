@@ -8,34 +8,42 @@
 //   ANALYSE_LIVE        sættes til 1 i Production, når kunderne selv skal have mailen.
 //                       Indtil da bliver alle mails sendt til kontakt@vantastudio.dk.
 // Køretid og region (Stockholm) står i vercel.json.
+//
+// Mod misbrug: BotID stopper robotter, og der er loft pr. besøgende, pr. mailadresse og
+// i alt pr. døgn. Forbrugsgrænsen i Claude Console er det sidste værn.
 import { createHash, randomBytes } from "node:crypto";
 import dns from "node:dns/promises";
 import { waitUntil as vercelVent } from "@vercel/functions";
 import { egenAdresse, header } from "./_analyse/adgang.js";
 import { lavKlient } from "./_analyse/ai.js";
 import { Afvist, normaliserDomaene, udenWww, visDomaene } from "./_analyse/domaene.js";
+import { doegnetsBestillinger } from "./_analyse/graenser.js";
 import { hent as standardHent } from "./_analyse/hent.js";
 import { erLive, lavJob } from "./_analyse/job.js";
+import { INTERN } from "./_analyse/mail.js";
 import { lavResend } from "./_analyse/resend.js";
+import { erRobot } from "./_analyse/robot.js";
 import { fristTekst, klokken, MINUT, vaelgFrist } from "./_analyse/tid.js";
 
 /** Skal være den samme tekst som ved feltet i formularen. Den bliver gemt i mailen som dokumentation. */
 export const SAMTYKKE = "Ja tak, Vanta Studio må også skrive til mig på mail med råd og tilbud om hjemmesider, SEO og AI. Jeg kan altid sige fra igen.";
 
-const SKRIV_SELV = "Skriv til kontakt@vantastudio.dk, så hjælper vi dig.";
+const SKRIV_SELV = `Skriv til ${INTERN}, så hjælper vi dig.`;
 const VINDUE = 30 * MINUT;
-const MAX_PR_BESOEGENDE = 4;
-const MAX_IALT = 30;
-const MAX_I_TEST = 40;
+// Pr. besøgende i vinduet og i alt pr. døgn. En analyse koster op til cirka 0,30 dollar og tre mails.
+const LOFT = { live: { besoegende: 4, doegn: 20 }, test: { besoegende: 40, doegn: 60 } };
+const MAX_PR_MAIL = 3; // pr. døgn, så ingen kan få fyldt en andens indbakke
 const erMail = (s) => s.length <= 200 && /^[^\s@<>"',;:\\()[\]]+@[^\s@<>"',;:\\()[\]]+\.[^\s@<>"',;:\\()[\].]{2,}$/.test(s);
 
 export function lavAnalyseHandler({
   env = process.env, now = Date.now, waitUntil = vercelVent, fetchImpl = (...a) => fetch(...a),
-  hent = standardHent, klient, slaaOp = (h) => dns.lookup(h), vent, log = console.error, noter = console.log,
+  hent = standardHent, klient, botId, slaaOp = (h) => dns.lookup(h), vent, log = console.error, noter = console.log,
 } = {}) {
-  // Tællerne gælder kun for den enkelte serverinstans. Det rigtige loft er
-  // forbrugsgrænsen i Claude Console og en regel i Vercels firewall.
+  // Tællerne her gælder kun for den enkelte serverinstans og stopper mange kald på én gang.
+  // Loftet pr. døgn og pr. mailadresse bliver talt i Resend, så det gælder for dem alle.
   const live = erLive(env);
+  const loft = live ? LOFT.live : LOFT.test;
+  const tjekRobot = botId || (env.VERCEL ? undefined : async () => ({ isBot: false })); // BotID findes kun på Vercel
   const salt = randomBytes(16);
   const besoegende = new Map();
   const igang = new Map();
@@ -48,7 +56,7 @@ export function lavAnalyseHandler({
     for (const [k, v] of besoegende) if (!frisk(v).length) besoegende.delete(k);
     const mine = frisk(besoegende.get(noegle));
     ialt = frisk(ialt);
-    if (mine.length >= (live ? MAX_PR_BESOEGENDE : MAX_I_TEST) || ialt.length >= (live ? MAX_IALT : MAX_I_TEST)) return true;
+    if (mine.length >= loft.besoegende || ialt.length >= loft.doegn) return true;
     besoegende.set(noegle, [...mine, nu]);
     ialt.push(nu);
     return false;
@@ -91,6 +99,10 @@ export function lavAnalyseHandler({
 
     if (!env.RESEND_API_KEY || !(env.ANTHROPIC_API_KEY || klient)) return afvis(503, `Analysen er ikke sat op endnu. ${SKRIV_SELV}`);
 
+    // Svarer BotID ikke, går bestillingen igennem, og Vanta Studio kan se det i mailen
+    const robot = await erRobot(tjekRobot, { log });
+    if (robot) return afvis(403, `Vores filter mod robotter stoppede bestillingen. Prøv igen i en almindelig browser, eller skriv til ${INTERN}, så hjælper vi dig.`);
+
     // Samme bestilling igen: giv den første kvittering uden at begynde forfra.
     // I testudgaven bliver den lavet igen, så man kan prøve den samme side flere gange.
     const bestilling = `${domaene} ${email.toLowerCase()}`;
@@ -102,7 +114,7 @@ export function lavAnalyseHandler({
     const opfoelgning = body.opfoelgning === true;
     const lead = {
       ref: randomBytes(6).toString("hex"), domaene, vist, email, frist, base, bestilt: nu,
-      opfoelgning, samtykketekst: opfoelgning ? SAMTYKKE : "",
+      opfoelgning, samtykketekst: opfoelgning ? SAMTYKKE : "", botfilter: robot === false,
     };
     const resend = lavResend({ noegle: env.RESEND_API_KEY, fetchImpl, ...(vent ? { vent } : {}) });
     const job = lavJob({ env, resend, klient: klient || lavKlient(env.ANTHROPIC_API_KEY), hent, fetchImpl, now, log, noter, ...(vent ? { vent } : {}) });
@@ -110,10 +122,19 @@ export function lavAnalyseHandler({
     igang.set(bestilling, frist);
     let sikkerhedId;
     try {
+      const { adresser, brugt } = await doegnetsBestillinger({ resend, test: job.test, nu });
+      const tilMailen = adresser.filter((a) => a === email.toLowerCase()).length;
+      if (job.test) noter(`Analyse ${lead.ref} lofter: ${adresser.length} i alt, ${tilMailen} til mailen, ${brugt ?? "ukendt"} mails sendt i dag`);
+      const fuldt = adresser.length >= loft.doegn;
+      if (fuldt || (tilMailen >= MAX_PR_MAIL && email.toLowerCase() !== INTERN)) {
+        igang.delete(bestilling);
+        if (fuldt) waitUntil(job.meldLoft(loft.doegn).catch((fejl) => log("Analyse", "loftmail", fejl?.message)));
+        return afvis(429, `${fuldt ? "Vi har nået grænsen for, hvor mange analyser vi laver på et døgn." : `Der er allerede bestilt ${MAX_PR_MAIL} analyser til den mail det seneste døgn.`} ${SKRIV_SELV}`);
+      }
       sikkerhedId = await job.sikr(lead);
     } catch (fejl) {
       igang.delete(bestilling);
-      log("Analyse", lead.ref, "sikr", fejl?.status, fejl?.navn);
+      log("Analyse", lead.ref, "bestilling", fejl?.status, fejl?.navn);
       return afvis(502, `Analysen kunne ikke bestilles lige nu. ${SKRIV_SELV}`);
     }
     waitUntil(job.koer(lead, sikkerhedId).then((klaret) => { if (!klaret) igang.delete(bestilling); }));

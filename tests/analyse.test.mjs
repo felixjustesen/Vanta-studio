@@ -9,6 +9,7 @@ import { Afvist, normaliserDomaene, visDomaene } from '../api/_analyse/domaene.j
 import { lavOpgave } from '../api/_analyse/ai.js';
 import { byggFakta, LOESNINGER } from '../api/_analyse/fakta.js';
 import { erOffentligIp, hent, HentFejl } from '../api/_analyse/hent.js';
+import { erRobot } from '../api/_analyse/robot.js';
 import { kontroller, rens } from '../api/_analyse/kontrol.js';
 import { erTilladt, laesRobots } from '../api/_analyse/robots.js';
 import { laesSide } from '../api/_analyse/side.js';
@@ -40,15 +41,23 @@ function falskHent(sider = SIDER, { vaert = 'salonsaks.dk', robots } = {}) {
   };
   return Object.assign(f, { kald });
 }
-function falskResend(eget = () => null) {
+function falskResend(eget = () => null, liste = () => []) {
   const kald = [];
+  const opslag = [];
   const fetchImpl = async (url, init = {}) => {
     assert.ok(String(url).startsWith('https://api.resend.com/'), `uventet kald: ${url}`);
+    if (init.method === 'GET') { // listen over de seneste mails, som lofterne bygger på
+      opslag.push(String(url).slice(22));
+      const svar = liste(new URL(url).searchParams.get('after'));
+      return Array.isArray(svar) ? Response.json({ object: 'list', has_more: false, data: svar }) : svar;
+    }
     kald.push({ metode: init.method, sti: String(url).slice(22), body: init.body ? JSON.parse(init.body) : null, headers: init.headers });
     return eget(kald.at(-1), kald) || Response.json({ id: `00000000-0000-4000-8000-${String(kald.length).padStart(12, '0')}` });
   };
-  return { kald, fetchImpl };
+  return { kald, opslag, fetchImpl };
 }
+/** En bestilling, som den står på Resends liste: sikkerhedsmailen, der blev lagt i kø */
+const bestilt = (email, minutterSiden = 60, emne = '[TEST] Analysen af firma.dk blev ikke færdig') => ({ id: `m-${email}-${minutterSiden}`, to: [INTERN], reply_to: [email], subject: emne, created_at: new Date(NU - minutterSiden * MINUT).toISOString().replace('T', ' ').replace('Z', '000+00'), last_event: 'canceled' });
 const GODT_SVAR = {
   indledning: 'Salon Saks er en frisør i Odense. Det vigtigste er at give forsiden en rigtig titel.',
   vigtigst: [
@@ -88,7 +97,7 @@ function opret({ env = {}, resend = falskResend(), claude = falskClaude(), hentI
   const handler = lavAnalyseHandler({
     env: { RESEND_API_KEY: 're_test', ANTHROPIC_API_KEY: 'sk-test', VERCEL: '1', VERCEL_ENV: 'preview', ...env },
     now: () => NU, waitUntil: (p) => job.push(p), fetchImpl: resend.fetchImpl, klient: claude.klient, hent: hentImpl,
-    slaaOp: async () => ({ address: '93.184.216.34' }), vent: async () => {}, log: (...a) => logs.push(a.join(' ')), noter: (t) => noter.push(t), ...andet,
+    slaaOp: async () => ({ address: '93.184.216.34' }), botId: async () => ({ isBot: false }), vent: async () => {}, log: (...a) => logs.push(a.join(' ')), noter: (t) => noter.push(t), ...andet,
   });
   const kald = async (body = {}, patch = {}) => {
     const vaert = 'vanta-studio-git-analyse-test-felixs-projects-44bd69d7.vercel.app';
@@ -374,20 +383,54 @@ for (const [navn, valg, grund] of [
   ['forbrugsloftet er nået', { claude: falskClaude({ status: 429, fejl: { type: 'rate_limit_error', message: 'limit' } }) }, /forbrugsgrænsen/],
   ['alt bliver fjernet af kontrollen', { claude: falskClaude({ svar: { ...GODT_SVAR, vigtigst: GODT_SVAR.vigtigst.map((v) => ({ ...v, fakta: [] })) } }) }, /kunne bekræftes/],
 ]) {
-  test(`kunden får ingen mail, og Vanta Studio får besked, når ${navn}`, async () => {
+  test(`kunden får en kort besked uden den tekniske grund, når ${navn}`, async () => {
     const a = opret(valg); assert.equal((await a.kald()).kode, 202); await a.faerdig();
     const mails = a.resend.kald.filter((k) => k.sti === '/emails').map((k) => k.body);
-    assert.equal(mails.length, 2); assert.match(mails[1].subject, /kunne ikke laves/); assert.match(mails[1].text, grund); assert.equal(mails[1].reply_to, KUNDE);
+    assert.equal(mails.length, 3); const [, besked, fejl] = mails;
+    assert.deepEqual([besked.to, besked.reply_to, besked.scheduled_at], [[INTERN], INTERN, '2026-12-28T15:35:00.000Z']);
+    assert.equal(besked.subject, '[TEST] Din analyse af salonsaks.dk tager lidt længere'); assert.match(besked.text, /inden for 24 timer/);
+    assert.doesNotMatch(besked.text, grund); assert.doesNotMatch(besked.text, /Claude|nøgle|ANTHROPIC|JavaScript|lavet automatisk med AI/); assert.doesNotMatch(besked.text, /[–—]/);
+    assert.equal(/adressen skrevet forkert/.test(besked.text), navn === 'siden ikke kan læses');
+    assert.match(fejl.subject, /kunne ikke laves/); assert.match(fejl.text, grund); assert.equal(fejl.reply_to, KUNDE); assert.equal(fejl.scheduled_at, undefined);
+    assert.match(fejl.text, /Kunden får en kort mail kl\. 16:35/); assert.doesNotMatch(fejl.text, /har ikke fået noget/);
+    assert.ok(fejl.text.includes(besked.text.slice(besked.text.indexOf('Du har bestilt')))); // Vanta Studio ser præcis det, kunden får
     assert.match(a.resend.kald.at(-1).sti, /1\/cancel$/); // sikkerhedsmailen er ikke længere nødvendig
     assert.ok(!a.logs.join().includes(KUNDE));
   });
 }
 
-test('kan Vanta Studio ikke få besked, bliver kundens mail trukket tilbage', async () => {
-  const resend = falskResend((k) => (k.body && !k.body.scheduled_at ? Response.json({ name: 'internal_server_error', message: 'nede' }, { status: 500 }) : null));
+const nede = () => Response.json({ name: 'internal_server_error', message: 'nede' }, { status: 500 });
+test('kan Vanta Studio ikke få besked, bliver kundens analyse trukket tilbage og afløst af den korte besked', async () => {
+  const resend = falskResend((k) => (k.body && !k.body.scheduled_at ? nede() : null));
   const a = opret({ resend }); await a.kald(); await a.faerdig();
   const annulleret = resend.kald.filter((k) => /cancel$/.test(k.sti)).map((k) => k.sti);
   assert.deepEqual(annulleret, ['/emails/00000000-0000-4000-8000-000000000002/cancel'], 'kundens mail, men ikke sikkerhedsmailen');
+  assert.deepEqual(resend.kald.filter((k) => k.body?.scheduled_at).map((k) => k.body.subject), ['[TEST] Analysen af salonsaks.dk blev ikke færdig', '[TEST] Din analyse af salonsaks.dk', '[TEST] Din analyse af salonsaks.dk tager lidt længere']);
+});
+
+test('kunden får aldrig både analysen og den korte besked', async () => {
+  // Hverken godkendelsen eller annulleringen går igennem, så analysen ligger stadig i kø
+  const resend = falskResend((k) => (/cancel$/.test(k.sti) || /sendes kl\./.test(k.body?.subject) ? nede() : null));
+  const a = opret({ resend }); await a.kald(); await a.faerdig();
+  assert.equal(resend.kald.filter((k) => /tager lidt længere/.test(k.body?.subject)).length, 0);
+});
+
+test('kan den korte besked ikke lægges i kø, får Vanta Studio at vide, at kunden intet har fået', async () => {
+  const resend = falskResend((k) => (/tager lidt længere/.test(k.body?.subject) ? nede() : null));
+  const a = opret({ resend, hentImpl: falskHent({ '/': '<html><body>Snart</body></html>' }) }); await a.kald(); await a.faerdig();
+  const fejl = resend.kald.filter((k) => /kunne ikke laves/.test(k.body?.subject)).at(-1).body;
+  assert.match(fejl.text, /Kunden har ikke fået noget og venter svar senest kl\. 16:45/); assert.doesNotMatch(fejl.text, /Send nu|kort mail/);
+  assert.match(a.logs.join(), /besked nede/);
+});
+
+test('den korte besked går til kunden i den rigtige udgave og kan sendes eller stoppes', async () => {
+  const live = opret({ env: { VERCEL_ENV: 'production', ANALYSE_LIVE: '1' }, hentImpl: falskHent({ '/': '<html><body>Snart</body></html>' }) });
+  await live.kald({}, { headers: { host: 'www.vantastudio.dk', origin: 'https://www.vantastudio.dk' } }); await live.faerdig();
+  const [, besked, fejl] = live.resend.kald.map((k) => k.body);
+  assert.deepEqual([besked.to, fejl.to], [[KUNDE], [INTERN]]); assert.equal(besked.subject, 'Din analyse af salonsaks.dk tager lidt længere');
+  assert.ok(!/test/i.test(besked.text)); assert.ok(!besked.text.includes(KUNDE));
+  const q = [...fejl.text.matchAll(/https:\S+analyse-styr\?\S+/g)].map((m) => Object.fromEntries(new URL(m[0]).searchParams));
+  assert.deepEqual(q.map((x) => [x.h, x.id]), [['send', '00000000-0000-4000-8000-000000000002'], ['stop', '00000000-0000-4000-8000-000000000002']]);
 });
 
 test('formularen afviser forkerte og fremmede kald uden at bruge penge', async () => {
@@ -411,6 +454,72 @@ test('der er loft over antal analyser pr. besøgende', async () => {
   assert.deepEqual(koder, [202, 202, 202, 202, 429, 429]);
   assert.equal((await a.kald({}, { headers: { ...h, 'x-forwarded-for': '198.51.100.7' } })).kode, 202);
   await a.faerdig();
+});
+
+// ---------- Mod misbrug ----------
+const LIVE = { VERCEL_ENV: 'production', ANALYSE_LIVE: '1' };
+const PAA_SIDEN = { headers: { host: 'www.vantastudio.dk', origin: 'https://www.vantastudio.dk' } };
+
+test('en robot bliver afvist, før bestillingen koster noget', async () => {
+  let opslag = 0;
+  const a = opret({ botId: async () => ({ isBot: true }), slaaOp: async () => { opslag++; } });
+  const r = await a.kald(); assert.equal(r.kode, 403); assert.match(r.body.error, /filter mod robotter.*kontakt@vantastudio\.dk/); assert.equal(r.body.felt, undefined);
+  assert.equal(opslag + a.resend.kald.length + a.resend.opslag.length + a.claude.kald.length + a.job.length, 0);
+});
+
+test('svarer botfilteret ikke, går bestillingen igennem, og kun Vanta Studio får det at vide', async () => {
+  for (const botId of [async () => { throw new Error('nede'); }, async () => ({ isBot: undefined, isHuman: true }), async () => undefined]) {
+    const a = opret({ botId }); assert.equal((await a.kald()).kode, 202); await a.faerdig();
+    const [, kunde, godkend] = a.resend.kald.map((k) => k.body);
+    assert.match(godkend.text, /Botfilteret svarede ikke/); assert.doesNotMatch(kunde.text, /[Bb]otfilter/); assert.match(a.logs.join(), /botfilter/);
+  }
+  const normal = opret(); await normal.kald(); await normal.faerdig();
+  assert.ok(normal.resend.kald.filter((k) => k.body).every((k) => !/Botfilter/.test(k.body.text))); assert.deepEqual(normal.logs, []);
+  assert.equal(await erRobot(() => new Promise(() => {}), { ventetid: 5 }), null); // hænger ikke
+  assert.deepEqual([await erRobot(async () => ({ isBot: true })), await erRobot(async () => ({ isBot: false }))], [true, false]);
+});
+
+test('uden for Vercel, altså lokalt, bliver botfilteret sprunget over', async () => {
+  const a = opret({ env: { VERCEL: '', VERCEL_ENV: '' }, botId: undefined });
+  assert.equal((await a.kald({}, { headers: { host: 'localhost:3000', origin: 'http://localhost:3000' } })).kode, 202); await a.faerdig();
+  assert.deepEqual(a.logs, []);
+});
+
+test('højst tre analyser i døgnet til den samme mail, også på tværs af servere', async () => {
+  const proev = async (liste, body, env = {}, patch = {}) => { const a = opret({ env, resend: falskResend(undefined, () => liste) }); const r = await a.kald(body, patch); await a.faerdig(); return { r, a }; };
+  const tre = [bestilt(KUNDE, 5), bestilt('KUNDE@Example.com', 600), bestilt(KUNDE, 1439)];
+  const nej = await proev(tre); assert.equal(nej.r.kode, 429); assert.match(nej.r.body.error, /bestilt 3 analyser til den mail/);
+  assert.equal(nej.a.resend.kald.length + nej.a.claude.kald.length + nej.a.job.length, 0);
+  assert.equal((await proev([...tre.slice(0, 2), bestilt(KUNDE, 1441)])).r.kode, 202, 'ældre end et døgn tæller ikke');
+  assert.equal((await proev([...tre.slice(0, 2), bestilt('en.anden@example.com')])).r.kode, 202);
+  assert.equal((await proev([...tre.slice(0, 2), { ...bestilt(KUNDE), subject: '[TEST] Din analyse af firma.dk' }, { ...bestilt(KUNDE), to: ['x@example.com'] }, { ...bestilt(KUNDE), subject: null, reply_to: null }])).r.kode, 202, 'andre mails tæller ikke');
+  assert.equal((await proev([1, 2, 3, 4, 5].map((n) => bestilt(INTERN, n)), { email: INTERN })).r.kode, 202, 'Vanta Studio må gerne prøve mange gange');
+  // Testbestillinger og rigtige bestillinger bliver talt hver for sig
+  assert.equal((await proev(tre, {}, LIVE, PAA_SIDEN)).r.kode, 202);
+  assert.equal((await proev(tre.map((m) => ({ ...m, subject: 'Analysen af firma.dk blev ikke færdig' })), {}, LIVE, PAA_SIDEN)).r.kode, 429);
+});
+
+test('højst tyve analyser i døgnet i alt, og Vanta Studio får én mail om det', async () => {
+  const antal = (n) => Array.from({ length: n }, (_, i) => bestilt(`k${i}@example.com`, i + 1, 'Analysen af firma.dk blev ikke færdig'));
+  const fuldt = opret({ env: LIVE, resend: falskResend(undefined, () => antal(20)) });
+  const r = await fuldt.kald({}, PAA_SIDEN); await fuldt.faerdig();
+  assert.equal(r.kode, 429); assert.match(r.body.error, /grænsen for, hvor mange analyser vi laver på et døgn\. Skriv til kontakt@vantastudio\.dk/);
+  assert.equal(fuldt.resend.kald.length, 1); assert.equal(fuldt.claude.kald.length, 0);
+  const [{ body, headers }] = fuldt.resend.kald;
+  assert.deepEqual([body.to, body.subject, headers['Idempotency-Key']], [[INTERN], 'Dagens grænse for analyser er nået', 'analyse/loft/live/2026-12-28']); assert.match(body.text, /bestilt 20 analyser/); assert.ok(!body.text.includes(KUNDE));
+  await fuldt.kald({ email: 'ny@example.com' }, PAA_SIDEN); await fuldt.faerdig();
+  assert.deepEqual(fuldt.resend.kald[1].body, body, 'ens indhold, så Resend kun sender den første'); assert.deepEqual(fuldt.logs, []);
+  const plads = opret({ env: LIVE, resend: falskResend(undefined, () => antal(19)) }); assert.equal((await plads.kald({}, PAA_SIDEN)).kode, 202); await plads.faerdig();
+});
+
+test('tællingen læser videre i Resend, men kun et døgn tilbage, og fejler den, bliver der ikke bestilt noget', async () => {
+  const andre = Array.from({ length: 99 }, (_, i) => ({ ...bestilt('x@example.com', i), id: `a${i}`, subject: 'Ny henvendelse' }));
+  const sider = { null: [...andre, bestilt(KUNDE, 100)], [bestilt(KUNDE, 100).id]: [bestilt(KUNDE, 200), bestilt(KUNDE, 300), bestilt(KUNDE, 1500)] };
+  const resend = falskResend(undefined, (efter) => Response.json({ object: 'list', has_more: true, data: sider[efter] }));
+  const a = opret({ resend }); assert.equal((await a.kald()).kode, 429);
+  assert.deepEqual(resend.opslag, ['/emails?limit=100', `/emails?limit=100&after=${encodeURIComponent(bestilt(KUNDE, 100).id)}`]);
+  const spaerret = opret({ resend: falskResend(undefined, () => Response.json({ name: 'restricted_api_key', message: 'x' }, { status: 401 })) });
+  const r = await spaerret.kald(); assert.equal(r.kode, 502); assert.match(r.body.error, /kontakt@vantastudio\.dk/); assert.equal(spaerret.resend.kald.length + spaerret.job.length, 0);
 });
 
 test('mailen gengiver aldrig HTML fra den analyserede side', async () => {
@@ -459,7 +568,13 @@ test('formularen står på begge sider med den samme samtykketekst og uden forva
     assert.ok(sektion.includes(SAMTYKKE), fil); assert.ok(!/checked/.test(sektion)); assert.ok(!/[–—]/.test(sektion));
     assert.match(sektion, /href="\/privacy-policy"/); assert.match(sektion, /href="\/kontakt"/); assert.match(sektion, /inden for to timer/);
     assert.equal(side.split('/assets/analyse.js').length, 2);
+    assert.match(side, /<script src="\/assets\/botid\.js" defer><\/script>\n<script src="\/assets\/analyse\.js" defer><\/script>/); // BotID skal være klar først
   }
+  // Browserdelen af BotID er samlet på forhånd og skal passe med pakken på serveren
+  const botid = fs.readFileSync(new URL('../assets/botid.js', import.meta.url), 'utf8');
+  const { dependencies } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.ok(botid.startsWith(`/* Vercel BotID ${dependencies.botid}, `)); assert.ok(botid.includes('{path:"/api/analyse",method:"POST",advancedOptions:{checkLevel:"basic"}}'));
+  assert.ok(!botid.slice(botid.indexOf('*/')).includes('process.env'));
 });
 
 test('Claude får svar, der står langt nede på en side, og får besked, når teksten er afkortet', async () => {
@@ -501,7 +616,7 @@ test('glemte eksempelsider bliver en måling, men tæller ikke med som sider', a
 
 test('testudgaven skriver resultatet i loggen uden kundens mail, og den rigtige udgave gør ikke', async () => {
   const a = opret(); await a.kald(); await a.faerdig();
-  const samlet = JSON.parse(a.noter.map((t) => t.replace(/^Analyse \w+ resultat \d+: /, '')).join(''));
+  const samlet = JSON.parse(a.noter.filter((t) => / resultat /.test(t)).map((t) => t.replace(/^Analyse \w+ resultat \d+: /, '')).join(''));
   assert.equal(samlet.domaene, 'salonsaks.dk'); assert.ok(samlet.fakta.length > 5); assert.ok(samlet.raa.vigtigst.length);
   assert.ok(!a.noter.join('').includes(KUNDE));
   const live = opret({ env: { VERCEL_ENV: 'production', ANALYSE_LIVE: '1' } }); await live.kald(undefined, { headers: { host: 'www.vantastudio.dk', origin: 'https://www.vantastudio.dk' } }); await live.faerdig();

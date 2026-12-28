@@ -8,13 +8,13 @@ import { klokken, MINUT } from "./_analyse/tid.js";
 
 const tekster = (test) => ({
   send: {
-    titel: "Send analysen nu?", knap: "Send nu",
-    tekst: test ? `Så bliver den sendt til ${INTERN} om cirka et minut. Det er en test, så kunden får den ikke.` : "Så får kunden mailen om cirka et minut.",
+    titel: "Send mailen nu?", knap: "Send nu",
+    tekst: test ? `Så bliver den sendt til ${INTERN} om cirka et minut. Det er en test, så kunden får den ikke.` : "Så får kunden den om cirka et minut.",
     faerdig: ["Mailen er på vej", "Den bliver sendt om cirka et minut."],
   },
   stop: {
     titel: "Stop mailen?", knap: "Stop mailen",
-    tekst: test ? "Så bliver den ikke sendt. Det kan ikke fortrydes. Det er en test, så kunden venter ikke på den." : "Så får kunden ikke analysen. Det kan ikke fortrydes, så skriv selv til kunden bagefter.",
+    tekst: test ? "Så bliver den ikke sendt. Det kan ikke fortrydes. Det er en test, så kunden venter ikke på den." : "Så får kunden den ikke. Det kan ikke fortrydes, så skriv selv til kunden bagefter.",
     faerdig: ["Mailen er stoppet", test ? "Den bliver ikke sendt." : "Kunden får den ikke. Husk selv at skrive til kunden."],
   },
 });

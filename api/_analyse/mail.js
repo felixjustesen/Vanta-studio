@@ -52,7 +52,10 @@ function saml({ emne, forhaandsvisning, blokke }) {
   return { subject: emne, html, text: dele.map(([, t]) => t).join("\n\n").replace(/\n{3,}/g, "\n\n").trim() };
 }
 
-// ---------- Mailen til kunden ----------
+// ---------- Mailene til kunden ----------
+const bund = (mere = "") => ({ type: "bund", t: `Du får denne mail, fordi din adresse blev skrevet i formularen på vantastudio.dk. Var det ikke dig, så svar på mailen, og vi sletter adressen.${mere} Læs vores`, linktekst: "privatlivspolitik", url: `${SITE}/privacy-policy` });
+const kundetest = (test, lead) => test && { type: "test", t: `I den rigtige udgave bliver mailen sendt til ${lead.email}.` };
+
 function kundeblokke({ analyse, fakta, laest, nu }) {
   const maalt = new Map(fakta.map((f) => [f.id, f.tekst]));
   const n = laest.sider.length;
@@ -88,7 +91,7 @@ function kundeblokke({ analyse, fakta, laest, nu }) {
     hjaelp.length && { type: "punkter", punkter: hjaelp.map((h) => ({ fed: h.navn, url: h.url, t: h.tekst })) },
     { type: "linje", foer: "Du kan svare på denne mail, hvis du har spørgsmål, eller ", t: "booke en uforpligtende samtale", url: `${SITE}/kontakt`, efter: "." },
     { type: "p", t: "Venlig hilsen\nVanta Studio" },
-    { type: "bund", t: "Du får denne mail, fordi din adresse blev skrevet i formularen på vantastudio.dk. Var det ikke dig, så svar på mailen, og vi sletter adressen. Analysen er lavet automatisk med AI ud fra målinger af siden, og den kan indeholde fejl. Læs vores", linktekst: "privatlivspolitik", url: `${SITE}/privacy-policy` },
+    bund(" Analysen er lavet automatisk med AI ud fra målinger af siden, og den kan indeholde fejl."),
   ];
 }
 
@@ -96,7 +99,26 @@ export function kundemail({ test, lead, ...data }) {
   return saml({
     emne: `${test ? "[TEST] " : ""}Din analyse af ${data.laest.domaene}`,
     forhaandsvisning: "Det vigtigste at rette, forslag til søgeord og det, der allerede virker.",
-    blokke: [test && { type: "test", t: `I den rigtige udgave bliver mailen sendt til ${lead.email}.` }, ...kundeblokke(data)],
+    blokke: [kundetest(test, lead), ...kundeblokke(data)],
+  });
+}
+
+/** Når analysen ikke kan laves. Kunden får aldrig den tekniske grund, kun hvad der sker nu. */
+const beskedblokke = ({ lead, ulaeselig }) => [
+  { type: "h1", t: `Din analyse af ${lead.vist} tager lidt længere` },
+  { type: "p", t: "Hej" },
+  { type: "p", t: `Du har bestilt en analyse af ${lead.vist}. Vores program kunne ikke ${ulaeselig ? "læse nok på siden, så nu gennemgår vi den selv" : "lave den færdig, så nu gennemgår vi siden selv"} og skriver til dig inden for 24 timer.` },
+  ulaeselig && { type: "p", t: "Det kan ske, hvis siden er ny, er ved at blive bygget om eller ikke lukker automatiske programmer ind. Er adressen skrevet forkert, så svar på denne mail med den rigtige." },
+  !ulaeselig && { type: "p", t: "Du behøver ikke gøre noget. Har du spørgsmål i mellemtiden, kan du svare på denne mail." },
+  { type: "p", t: "Venlig hilsen\nVanta Studio" },
+  bund(),
+];
+
+export function beskedmail({ test, lead, ulaeselig }) {
+  return saml({
+    emne: `${test ? "[TEST] " : ""}Din analyse af ${lead.vist} tager lidt længere`,
+    forhaandsvisning: "Vi gennemgår siden selv og skriver til dig inden for 24 timer.",
+    blokke: [kundetest(test, lead), ...beskedblokke({ lead, ulaeselig })],
   });
 }
 
@@ -106,7 +128,10 @@ const leadblokke = (lead, frist) => [
   { type: "par", navn: "Må få råd og tilbud bagefter", vaerdi: lead.opfoelgning ? `Ja, sagt ja den ${datoTekst(lead.bestilt)} kl. ${klokken(lead.bestilt)}` : "Nej" },
   lead.opfoelgning && { type: "smaat", t: `Teksten, kunden sagde ja til: "${lead.samtykketekst}"` },
   { type: "par", navn: "Bestilt", vaerdi: `${datoTekst(lead.bestilt)} kl. ${klokken(lead.bestilt)}. Kunden er lovet svar senest kl. ${klokken(frist)}.` },
+  lead.botfilter === false && { type: "par", navn: "Bemærk", vaerdi: "Botfilteret svarede ikke, så se efter, om bestillingen er rigtig." },
 ];
+const styrknapper = (links) => ({ type: "knapper", knapper: [{ t: "Send nu", url: links.send }, { t: "Stop mailen", url: links.stop, let: true }] });
+const interntest = (test, lead) => test && { type: "test", t: `Kunden får ikke noget. Mailen bliver sendt til ${INTERN} i stedet for ${lead.email}.` };
 
 export function godkendelsesmail({ test, lead, frist, sendes, links, hastighed, dollar, fjernet, rettet, ...data }) {
   const domaene = data.laest.domaene;
@@ -116,8 +141,8 @@ export function godkendelsesmail({ test, lead, frist, sendes, links, hastighed, 
     blokke: [
       { type: "h1", t: `Analysen af ${domaene} er klar` },
       { type: "p", t: `Den bliver sendt automatisk kl. ${klokken(sendes)}, hvis du ikke gør noget. Læs den nederst i mailen.` },
-      { type: "knapper", knapper: [{ t: "Send nu", url: links.send }, { t: "Stop mailen", url: links.stop, let: true }] },
-      test && { type: "test", t: `Kunden får ikke noget. Mailen bliver sendt til ${INTERN} i stedet for ${lead.email}.` },
+      styrknapper(links),
+      interntest(test, lead),
       ...leadblokke(lead, frist),
       { type: "par", navn: "AI-forbrug", vaerdi: `cirka ${dollar.toFixed(2).replace(".", ",")} dollar` },
       !hastighed.maalt && { type: "par", navn: "Bemærk", vaerdi: hastighed.grund },
@@ -131,31 +156,60 @@ export function godkendelsesmail({ test, lead, frist, sendes, links, hastighed, 
   });
 }
 
-export function fejlmail({ test, domaene, lead, frist, grund, fakta = [] }) {
+/** `besked` er den korte mail, der ligger i kø til kunden. Den er null, hvis den ikke kunne lægges i kø. */
+export function fejlmail({ test, domaene, lead, frist, grund, fakta = [], besked, ulaeselig }) {
   return saml({
     emne: `${test ? "[TEST] " : ""}Analysen af ${domaene} kunne ikke laves`,
     forhaandsvisning: grund,
     blokke: [
       { type: "h1", t: `Analysen af ${domaene} kunne ikke laves` },
       { type: "p", t: grund },
-      { type: "p", t: `Kunden har ikke fået noget og venter svar senest kl. ${klokken(frist)}. Svar på denne mail for at skrive til kunden.` },
+      ...(besked ? [
+        { type: "p", t: `Kunden får en kort mail kl. ${klokken(besked.sendes)} om, at Vanta Studio selv gennemgår siden og skriver inden for 24 timer. Husk at gøre det. Svarer du på denne mail, går svaret til kunden.` },
+        { type: "p", t: "Vil du skrive med det samme, så stop den korte mail først." },
+        styrknapper(besked.links),
+        interntest(test, lead),
+      ] : [{ type: "p", t: `Kunden har ikke fået noget og venter svar senest kl. ${klokken(frist)}. Svar på denne mail for at skrive til kunden.` }]),
       ...leadblokke(lead, frist),
       fakta.length && { type: "h2", t: "Det nåede vi at måle" },
       fakta.length && { type: "punkter", punkter: fakta.map((f) => ({ t: f.tekst })) },
+      ...(besked ? [{ type: "skel", t: "Sådan ser mailen til kunden ud" }, ...beskedblokke({ lead, ulaeselig })] : []),
     ],
   });
+}
+
+const sikkerhedsemne = (test, domaene) => `${test ? "[TEST] " : ""}Analysen af ${domaene} blev ikke færdig`;
+/** Er mailen fra Resends liste sikkerhedsmailen fra en bestilling? Der er præcis én for hver bestilling. */
+export function erBestilling(mail, test) {
+  const [foer, efter] = sikkerhedsemne(test, "\n").split("\n");
+  const emne = String(mail.subject || "");
+  return [mail.to].flat().includes(INTERN) && emne.startsWith(foer) && emne.endsWith(efter);
 }
 
 /** Lægges i kø, før analysen begynder, og annulleres, når den er færdig. */
 export function sikkerhedsmail({ test, domaene, lead, frist }) {
   return saml({
-    emne: `${test ? "[TEST] " : ""}Analysen af ${domaene} blev ikke færdig`,
+    emne: sikkerhedsemne(test, domaene),
     forhaandsvisning: `Kunden venter svar senest kl. ${klokken(frist)}.`,
     blokke: [
       { type: "h1", t: `Analysen af ${domaene} blev ikke færdig` },
       { type: "p", t: "Den gik i stå undervejs. Har du allerede fået en mail med analysen eller en fejl, kan du se bort fra denne." },
       { type: "p", t: `Ellers venter kunden svar senest kl. ${klokken(frist)}. Svar på denne mail for at skrive til kunden.` },
       ...leadblokke(lead, frist),
+    ],
+  });
+}
+
+/** Skal være helt ens hver gang, ellers sender Resend den mere end én gang om dagen. */
+export function loftmail({ test, antal }) {
+  return saml({
+    emne: `${test ? "[TEST] " : ""}Dagens grænse for analyser er nået`,
+    forhaandsvisning: "Formularen siger nej til flere analyser lige nu.",
+    blokke: [
+      { type: "h1", t: "Dagens grænse for analyser er nået" },
+      { type: "p", t: `Der er bestilt ${antal} analyser det seneste døgn, så formularen siger nu nej til flere. Besøgende bliver bedt om at skrive til ${INTERN} i stedet.` },
+      { type: "p", t: "Se bestillingerne igennem i indbakken. Er det rigtige kunder, kan grænsen sættes op. Er det misbrug, har grænsen gjort sit arbejde." },
+      { type: "smaat", t: "Du får højst denne mail én gang om dagen." },
     ],
   });
 }
