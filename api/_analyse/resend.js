@@ -38,7 +38,7 @@ export function lavResend({ noegle, fetchImpl = fetch, vent = (ms) => new Promis
     annuller: (id) => kald(`/emails/${encodeURIComponent(id)}/cancel`),
     /** De nyeste 100 mails */
     liste: (efter) => kald(`/emails?limit=100${efter ? `&after=${encodeURIComponent(efter)}` : ""}`, { method: "GET" }),
-    /** Hvor mange mails der er sendt i dag. Resend oplyser det kun på gratisplanen, ellers er det null. */
+    /** Dagens antal mails. Resend oplyser det kun på gratisplanen, og først når der er sendt en mail. Ellers er det null. */
     get brugtIDag() { return brugt === null ? null : Number.parseInt(brugt, 10) || 0; },
   };
 }

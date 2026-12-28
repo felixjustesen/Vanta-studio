@@ -492,10 +492,16 @@ test('kun på testadressen kan et script springe botfilteret over', async () => 
 });
 
 test('analyserne kan ikke bruge de mails, som kontaktformularen skal sende med', async () => {
-  const kvote = (brugt) => falskResend(undefined, () => Response.json({ object: 'list', has_more: false, data: [] }, brugt === null ? {} : { headers: { 'x-resend-daily-quota': String(brugt) } }));
-  for (const [brugt, kode] of [[null, 202], [0, 202], [80, 202], [81, 429], [100, 429]]) {
-    const a = opret({ env: LIVE, resend: kvote(brugt) }); assert.equal((await a.kald({}, PAA_SIDEN)).kode, kode, String(brugt)); await a.faerdig();
-  }
+  let brugt; let tid = NU; // Resend oplyser dagens antal i svaret, når der bliver sendt en mail på gratisplanen
+  const resend = falskResend((k) => (k.sti === '/emails' ? Response.json({ id: `id-${++brugt}` }, { headers: { 'x-resend-daily-quota': String(brugt) } }) : null));
+  const a = opret({ env: LIVE, resend, now: () => tid }); const kald = async (email) => { const r = await a.kald({ email }, PAA_SIDEN); await a.faerdig(); return r; };
+  brugt = 89; assert.equal((await kald('a@example.com')).kode, 202); assert.equal(brugt, 92, 'den sidste analyse bliver gjort færdig');
+  const nej = await kald('b@example.com'); assert.equal(nej.kode, 429); assert.match(nej.body.error, /nået grænsen/);
+  assert.deepEqual(resend.kald.slice(-3).map((k) => k.body?.subject || k.sti).sort(), ['/emails/id-93/cancel', 'Analysen af salonsaks.dk blev ikke færdig', 'Dagens grænse for analyser er nået']);
+  const foer = a.claude.kald.length; resend.kald.length = 0;
+  assert.equal((await kald('c@example.com')).kode, 429); assert.deepEqual(resend.kald.map((k) => k.body?.subject), ['Dagens grænse for analyser er nået'], 'næste forsøg bruger ikke en mail på en ny bestilling');
+  assert.equal(a.claude.kald.length, foer); assert.deepEqual(a.logs, []);
+  tid += 24 * 60 * MINUT; brugt = 0; assert.equal((await kald('d@example.com')).kode, 202, 'næste dag er der plads igen');
 });
 
 test('højst tre analyser i døgnet til den samme mail, også på tværs af servere', async () => {

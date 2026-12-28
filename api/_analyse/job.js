@@ -119,5 +119,5 @@ export function lavJob({ env, resend, klient, hent, fetchImpl, now = Date.now, l
     return klaret;
   }
 
-  return { sikr, koer, meldLoft, test };
+  return { sikr, koer, annuller, meldLoft, test };
 }

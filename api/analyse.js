@@ -33,8 +33,8 @@ const VINDUE = 30 * MINUT;
 // Pr. besøgende i vinduet og i alt pr. døgn. En analyse koster op til cirka 0,30 dollar og tre mails.
 const LOFT = { live: { besoegende: 4, doegn: 20 }, test: { besoegende: 40, doegn: 60 } };
 const MAX_PR_MAIL = 3; // pr. døgn, så ingen kan få fyldt en andens indbakke
-// Resends gratisplan har 100 mails om dagen. Resten er gemt til kontaktformularen, som bruger den samme konto.
-const MAX_MAILS_I_DAG = 80;
+// Resends gratisplan har 100 mails om dagen. De sidste er til kontaktformularen, som bruger den samme konto.
+const MAX_MAILS_I_DAG = 90;
 const erMail = (s) => s.length <= 200 && /^[^\s@<>"',;:\\()[\]]+@[^\s@<>"',;:\\()[\]]+\.[^\s@<>"',;:\\()[\].]{2,}$/.test(s);
 
 export function lavAnalyseHandler({
@@ -50,6 +50,7 @@ export function lavAnalyseHandler({
   const besoegende = new Map();
   const igang = new Map();
   let ialt = [];
+  let opbrugt = ""; // den dag, hvor analyserne sidst nåede grænsen for mails
 
   function forMange(req, nu) {
     const ip = (header(req, "x-vercel-forwarded-for") || header(req, "x-forwarded-for")).split(",", 1)[0].trim() || req.socket?.remoteAddress || "ukendt";
@@ -129,15 +130,26 @@ export function lavAnalyseHandler({
     try {
       const adresser = await doegnetsBestillinger({ resend, test: job.test, nu });
       const tilMailen = adresser.filter((a) => a === email.toLowerCase()).length;
-      if (job.test) noter(`Analyse ${lead.ref} lofter: ${adresser.length} i alt, ${tilMailen} til mailen, ${resend.brugtIDag ?? "ukendt antal"} mails i dag`);
-      const fuldt = adresser.length >= loft.doegn || resend.brugtIDag > MAX_MAILS_I_DAG;
-      if (fuldt || (tilMailen >= MAX_PR_MAIL && email.toLowerCase() !== INTERN)) {
+      if (tilMailen >= MAX_PR_MAIL && email.toLowerCase() !== INTERN) {
         igang.delete(bestilling);
-        if (fuldt) waitUntil(job.meldLoft().catch((fejl) => log("Analyse", "loftmail", fejl?.message)));
-        return afvis(429, `${fuldt ? "Vi har nået grænsen for, hvor mange analyser vi laver på et døgn." : `Der er allerede bestilt ${MAX_PR_MAIL} analyser til den mail det seneste døgn.`} ${SKRIV_SELV}`);
+        return afvis(429, `Der er allerede bestilt ${MAX_PR_MAIL} analyser til den mail det seneste døgn. ${SKRIV_SELV}`);
       }
-      sikkerhedId = await job.sikr(lead);
-      if (job.test) noter(`Analyse ${lead.ref} sat i gang, ${resend.brugtIDag ?? "ukendt antal"} mails i dag`);
+      const dag = new Date(nu).toISOString().slice(0, 10); // Resends dag skifter ved midnat i UTC
+      let fuldt = adresser.length >= loft.doegn || opbrugt === dag;
+      if (!fuldt) {
+        sikkerhedId = await job.sikr(lead);
+        if (resend.brugtIDag > MAX_MAILS_I_DAG) {
+          fuldt = true;
+          opbrugt = dag;
+          waitUntil(job.annuller(sikkerhedId).catch((fejl) => log("Analyse", lead.ref, "annuller", fejl?.message)));
+        }
+      }
+      if (job.test) noter(`Analyse ${lead.ref} lofter: ${adresser.length} i alt, ${tilMailen} til mailen, ${resend.brugtIDag ?? "ukendt antal"} mails i dag, ${fuldt ? "afvist" : "sat i gang"}`);
+      if (fuldt) {
+        igang.delete(bestilling);
+        waitUntil(job.meldLoft().catch((fejl) => log("Analyse", "loftmail", fejl?.message)));
+        return afvis(429, `Vi har nået grænsen for, hvor mange analyser vi laver på et døgn. ${SKRIV_SELV}`);
+      }
     } catch (fejl) {
       igang.delete(bestilling);
       log("Analyse", lead.ref, "bestilling", fejl?.status, fejl?.navn);
