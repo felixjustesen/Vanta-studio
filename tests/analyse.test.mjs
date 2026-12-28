@@ -605,6 +605,11 @@ test('formularen står på begge sider med den samme samtykketekst og uden forva
     assert.equal(side.split('/assets/analyse.js').length, 2);
     assert.match(side, /<script src="\/assets\/botid\.js" defer><\/script>\n<script src="\/assets\/analyse\.js" defer><\/script>/); // BotID skal være klar først
   }
+  // Den selvstændige side har den øverst, og analyse.js skal kunne finde overskriften i boksen
+  const egen = fs.readFileSync(new URL('../gratis-seo-analyse.html', import.meta.url), 'utf8');
+  const boks = /<div class="analyse ga-kort" id="analyse">[\s\S]*?<\/form>[\s\S]*?<\/div>/.exec(egen)[0];
+  assert.ok(boks.includes(SAMTYKKE)); assert.ok(!/checked|[–—]/.test(boks)); assert.match(boks, /<h2[^>]*tabindex="-1">[^<]*<span class="an-frist">inden for to timer/); assert.match(boks, /href="\/privacy-policy"/);
+  assert.match(egen, /<script src="\/assets\/botid\.js" defer><\/script>\n<script src="\/assets\/analyse\.js" defer><\/script>/);
   // Forsiden har formularen i kontaktsektionen
   const forside = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const panel = /<div id="analyse">[\s\S]*?<\/form>/.exec(forside)[0];
@@ -616,6 +621,20 @@ test('formularen står på begge sider med den samme samtykketekst og uden forva
   const { dependencies } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.ok(botid.startsWith(`/* Vercel BotID ${dependencies.botid}, `)); assert.ok(botid.includes('{path:"/api/analyse",method:"POST",advancedOptions:{checkLevel:"basic"}}'));
   assert.ok(!botid.slice(botid.indexOf('*/')).includes('process.env'));
+});
+
+test('siden gratis-seo-analyse kan findes, og dens data til Google siger det samme som teksten', () => {
+  const rod = new URL('../', import.meta.url); const laes = (fil) => fs.readFileSync(new URL(fil, rod), 'utf8');
+  const side = laes('gratis-seo-analyse.html'); const adresse = 'https://www.vantastudio.dk/gratis-seo-analyse';
+  assert.ok(side.includes(`<link rel="canonical" href="${adresse}">`)); assert.ok(!/noindex/.test(side)); assert.equal(side.split('<h1').length, 2);
+  assert.ok(laes('sitemap.xml').includes(`<loc>${adresse}</loc>`));
+  assert.ok(/<title>([^<]*)/.exec(side)[1].length <= 60); assert.ok(/<meta name="description" content="([^"]*)/.exec(side)[1].length <= 155);
+  const data = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(side)[1])['@graph'];
+  const synlige = [...side.matchAll(/<summary>([^<]*)<\/summary><div class="ans"><p>([^<]*)<\/p>/g)].map((m) => [m[1], m[2]]);
+  assert.ok(synlige.length >= 5); assert.deepEqual(data.find((d) => d['@type'] === 'FAQPage').mainEntity.map((q) => [q.name, q.acceptedAnswer.text]), synlige);
+  const sider = ['', 'ydelser/', 'loesninger/', 'indsigter/'].flatMap((mappe) => fs.readdirSync(new URL(mappe || '.', rod)).filter((f) => f.endsWith('.html')).map((f) => mappe + f));
+  assert.ok(sider.length > 25);
+  for (const fil of sider) assert.match(/id="vm-sub-ydelser"[\s\S]*?<\/ul>/.exec(laes(fil))[0], /href="\/gratis-seo-analyse"/, fil);
 });
 
 test('Claude får svar, der står langt nede på en side, og får besked, når teksten er afkortet', async () => {
