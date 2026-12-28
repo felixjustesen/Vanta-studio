@@ -32,7 +32,8 @@ const PLATFORM = [
 const rens = (s, max = 400) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 // Danske priser: 399 kr., 1.295,00 kr., 399,- og kr. 399. En tom kurv på 0,00 kr. er ikke en pris
 const PRIS = /(?<![\d.,])(?:\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,\d{2})?(?:\s?(?:kr|dkk|kroner)\b|\s?,-(?!\d))|\b(?:kr\.?|dkk)\s?\d[\d.,]*/gi;
-const harPris = (tekst) => (tekst.match(PRIS) || []).some((m) => /[1-9]/.test(m));
+/** Alle priser i en tekst, for eksempel "1.295,00 kr." */
+export const priserI = (tekst) => (tekst.match(PRIS) || []).filter((m) => /[1-9]/.test(m));
 // "Skal vi se på din opgave?" er en opfordring og ikke et spørgsmål, en kunde stiller
 const OPFORDRING = /^(skal|skulle|må|kan|lad) vi\b|^(vil|har|er|mangler|leder|søger|ønsker|trænger|drømmer|går|kender|savner|overvejer|står) (du|din|dit|dine|i)\b|^(klar|brug|lyst|nysgerrig|interesseret)\b/i;
 const laesbar = (sti) => { try { return decodeURI(sti); } catch { return sti; } };
@@ -194,7 +195,7 @@ export function laesSide(svar) {
     bookingLink: links.find((l) => /^(book|bestil|reserv[eé]r)\b.{0,24}$/i.test(l.tekst) && /\b(tid|bord|online|nu|time|konsultation|behandling|m[øo]de)\b/i.test(l.tekst))?.tekst || "",
     chat: fundne(CHAT, html),
     platform: [...new Set([...fundne(PLATFORM, html), ...(/^(wordpress|joomla|drupal|typo3|wix|webflow|umbraco)/i.exec(generator) ? [generator.split(/[\s.,(]/)[0]] : [])])],
-    priser: harPris(tekst),
+    priser: priserI(tekst).length > 0,
     filer: menufiler($, links, base),
     anmeldelser: /trustpilot\.com|anmeld-haandvaerker\.dk/i.test(html),
     aar: aar.length ? Math.max(...aar) : null,

@@ -207,7 +207,11 @@ test('kontrollen lader et dækket svar passere og fjerner det udokumenterede', a
     assert.equal(r.ok, false, JSON.stringify(p)); assert.match(r.fjernet[0].grund, grund);
   }
   // Tal, der står på siden, må gerne nævnes
-  assert.equal(proev({ vigtigst: [raad({ hvorfor: 'Du viser prisen på 349 kr. på en anden side.', fakta: [titel] })] }).ok, false);
+  assert.equal(proev({ vigtigst: [raad({ hvorfor: 'Klipning koster 349 kr. på siden med priser.', fakta: [titel] })] }).ok, true);
+  for (const hvorfor of ['Klipning koster 399 kr. på siden med priser.', 'Klipning koster 349 kr. og farve 1.349 kr.', 'Klipning koster 5000 kr.']) {
+    const r = proev({ vigtigst: [raad({ hvorfor, fakta: [titel] })] });
+    assert.equal(r.ok, false, hvorfor); assert.match(r.fjernet[0].grund, /prisen .* står ikke på siden/);
+  }
   assert.equal(proev({ vigtigst: [raad({ hvorfor: 'Klipning til 349 er kun nævnt ét sted.', fakta: [titel] })] }).ok, true);
   for (const saadan of ['Ret titlen på www.salonsaks.dk.', 'Ret titlen på salonsaks.dk, og gem.', 'Ret titlen på https://salonsaks.dk/priser.']) assert.equal(proev({ vigtigst: [raad({ saadan })] }).ok, true, saadan);
   for (const saadan of ['Se salonsaks.dk.ond.com.', 'Se https://ond.io/salonsaks.dk', 'Se ondsalonsaks.dk']) assert.equal(proev({ vigtigst: [raad({ saadan })] }).ok, false, saadan);
@@ -216,6 +220,14 @@ test('kontrollen lader et dækket svar passere og fjerner det udokumenterede', a
   assert.equal(proev({ vigtigst: [raad({ saadan: 'Vis linket til Bestilling.nu øverst.' })] }).ok, false);
   const dansk = kontroller({ ...data, laest: { ...data.laest, domaene: 'blåbærgrød.dk' }, analyse: { ...structuredClone(GODT_SVAR), vigtigst: [raad({ saadan: 'Ret titlen på blåbærgrød.dk.' })] } });
   assert.equal(dansk.ok, true);
+});
+
+test('priser og tider fra siden må gerne nævnes, også skrevet lidt anderledes', async () => {
+  const data = await grundlag();
+  const laest = { ...data.laest, sider: data.laest.sider.map((s, i) => (i ? s : { ...s, tekst: `${s.tekst} Hjemmesider fra 4.499 kr. ekskl. moms. Farve 1.295,00 kr. Dameklip 399,-. Drift DKK 129. Kursus 2 400 kr. Åbent 09.30-17. Siden 1998.` })) };
+  const forside = (beskrivelse) => kontroller({ ...data, laest, analyse: { ...structuredClone(GODT_SVAR), forside: { titel: '', beskrivelse } } }).analyse.forside.beskrivelse;
+  for (const t of ['Hjemmesider fra 4.499 kr. ekskl. moms.', 'Hjemmesider fra 4499 kr.', 'Farve til 1.295 kr.', 'Dameklip til 399 kr.', 'Drift til 129 kr. om måneden.', 'Kursus til 2.400 kr.', 'Åbent fra kl. 9.30 til 17.']) assert.equal(forside(t), t);
+  for (const t of ['Hjemmesider fra 4.999 kr.', 'Dameklip til 1998 kr.', 'Kursus til 400 kr.', 'Åbent fra kl. 8.15.']) assert.equal(forside(t), '', t);
 });
 
 test('kontrollen retter vurderinger, steder, søgetal og titler', async () => {

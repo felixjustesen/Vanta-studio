@@ -2,10 +2,12 @@
 // til en måling eller sidens egen tekst, bliver fjernet og vist til Vanta Studio.
 import { OMRAADER } from "./fakta.js";
 import { udenWww } from "./domaene.js";
+import { priserI } from "./side.js";
 
 const TAL = /(?<![\p{L}\d])\d+(?:[.,]\d+)*(?![\p{L}\d])/gu;
 const TALORD = { to: 2, tre: 3, fire: 4, fem: 5, seks: 6, syv: 7, otte: 8, ni: 9, ti: 10, elleve: 11, tolv: 12 };
-const ANTAL = /^\s*(%|procent|(ud )?af\b|sid(e|er|erne)\b|billed|overskrift|titler|beskrivelse|sekund|ord\b|fejl|kr\b|kroner|tegn)/i;
+const ANTAL = /^\s*(%|procent|(ud )?af\b|sid(e|er|erne)\b|billed|overskrift|titler|beskrivelse|sekund|ord\b|fejl|tegn)/i;
+const KRONER = /^\s*(kr\b|kroner|dkk|,-)/i;
 const ADRESSE = /https?:\/\/\S+|[\p{L}\d.+_-]+@[\p{L}\d.-]+|(?<![\p{L}\d.-])(?:www\.\S+|(?:[\p{L}\d-]+\.)+(?:dk|com|net|org|io|eu|nu|se|no|de|app|co|info|biz|shop|me|ly|site|online|xyz)(?![\p{L}\d-]))/giu;
 const LOEFTE = /garanter|garanti for|førsteplads|nummer (?:1|et|ét) på|øverst (?:på|i) google|\btop ?\d/i;
 const MAX_TEGN = 600;
@@ -16,7 +18,7 @@ const saetninger = (tekst) => tekst.split(/(?<=[.?])\s+(?=\p{Lu})/u);
 /** Værtsnavnet i en adresse, eller hele teksten, hvis det er en mailadresse */
 const vaertI = (adresse) => (adresse.includes("@") ? adresse : udenWww(adresse.toLowerCase().replace(/^https?:\/\//, "").split(/[/?#:]/)[0].replace(/[.,;)"']+$/, "")));
 
-const normTal = (t) => t.replace(/[.,](?=\d{3}(?:\D|$))/g, "").replace(",", ".").replace(/^(\d+\.\d*?)0+$/, "$1").replace(/\.$/, "");
+const normTal = (t) => t.replace(/^0+(?=\d)/, "").replace(/[.,](?=\d{3}(?:\D|$))/g, "").replace(",", ".").replace(/^(\d+\.\d*?)0+$/, "$1").replace(/\.$/, "");
 const talI = (tekst) => new Set([...tekst.matchAll(TAL)].map((m) => normTal(m[0])));
 
 /** Retter tegn, som ikke hører hjemme i en mail fra Vanta Studio. */
@@ -48,6 +50,7 @@ export function lavKontrol({ fakta, laest, nu }) {
   const paaId = new Map(fakta.map((f) => [f.id, f]));
   const korpus = [...fakta.map((f) => f.tekst), ...laest.sider.flatMap((s) => [s.titel, s.beskrivelse, ...s.h1, ...s.overskrifter, s.tekst])].join("\n");
   const kendteTal = talI(korpus).add(String(new Date(nu).getUTCFullYear()));
+  const kendtePriser = talI(priserI(korpus).map((pris) => pris.replace(/(\d)\s(?=\d)/g, "$1").replace(/[^\d.,]+/g, " ")).join("\n"));
   const smaaBogstaver = korpus.toLocaleLowerCase("da");
   // Kundens egne domæner og navne fra målingerne, for eksempel bookingtjenesten Bestilling.nu
   const kendteNavne = new Set([laest.domaene, laest.skrevet || "", ...fakta.flatMap((f) => [...f.tekst.matchAll(ADRESSE)].map((m) => m[0]))].map(vaertI));
@@ -68,8 +71,13 @@ export function lavKontrol({ fakta, laest, nu }) {
     const maalt = talI(ids.map((id) => paaId.get(id)?.tekst || "").join("\n"));
     for (const m of tekst.matchAll(TAL)) {
       const tal = normTal(m[0]);
-      const erAntal = ANTAL.test(tekst.slice(m.index + m[0].length));
-      if (erAntal ? maalt.has(tal) : kendteTal.has(tal) || (/^\d$|^10$/.test(tal))) continue;
+      const efter = tekst.slice(m.index + m[0].length);
+      // En pris skal stå som pris på siden. Et antal skal stå i den måling, punktet henviser til
+      if (KRONER.test(efter)) {
+        if (kendtePriser.has(tal)) continue;
+        return `prisen ${m[0]} står ikke på siden`;
+      }
+      if (ANTAL.test(efter) ? maalt.has(tal) : kendteTal.has(tal) || (/^\d$|^10$/.test(tal))) continue;
       return `tallet ${m[0]} står ikke i målingerne`;
     }
     for (const m of tekst.matchAll(/(?<!\p{L})(to|tre|fire|fem|seks|syv|otte|ni|ti|elleve|tolv)\s+(?:ud\s+)?af\s+/giu)) {
