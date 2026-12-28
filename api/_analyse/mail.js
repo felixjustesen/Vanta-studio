@@ -201,13 +201,13 @@ export function sikkerhedsmail({ test, domaene, lead, frist }) {
 }
 
 /** Skal være helt ens hver gang, ellers sender Resend den mere end én gang om dagen. */
-export function loftmail({ test, antal }) {
+export function loftmail({ test }) {
   return saml({
     emne: `${test ? "[TEST] " : ""}Dagens grænse for analyser er nået`,
     forhaandsvisning: "Formularen siger nej til flere analyser lige nu.",
     blokke: [
       { type: "h1", t: "Dagens grænse for analyser er nået" },
-      { type: "p", t: `Der er bestilt ${antal} analyser det seneste døgn, så formularen siger nu nej til flere. Besøgende bliver bedt om at skrive til ${INTERN} i stedet.` },
+      { type: "p", t: `Der er bestilt så mange analyser, at formularen siger nej til flere for en tid. Besøgende bliver bedt om at skrive til ${INTERN} i stedet.` },
       { type: "p", t: "Se bestillingerne igennem i indbakken. Er det rigtige kunder, kan grænsen sættes op. Er det misbrug, har grænsen gjort sit arbejde." },
       { type: "smaat", t: "Du får højst denne mail én gang om dagen." },
     ],

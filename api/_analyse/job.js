@@ -45,7 +45,7 @@ export function lavJob({ env, resend, klient, hent, fetchImpl, now = Date.now, l
   }
 
   /** Siger til, når dagens loft er nået. Nøglen gør, at der højst kommer én mail om dagen. */
-  const meldLoft = (antal) => resend.send({ from: fra, to: [INTERN], ...loftmail({ test, antal }), idempotens: `analyse/loft/${test ? "test" : "live"}/${new Date(now()).toISOString().slice(0, 10)}` });
+  const meldLoft = () => resend.send({ from: fra, to: [INTERN], ...loftmail({ test }), idempotens: `analyse/loft/${test ? "test" : "live"}/${new Date(now()).toISOString().slice(0, 10)}` });
 
   /** Lægger en mail til kunden i kø til lidt før fristen. Vanta Studio kan sende eller stoppe den med linkene. */
   async function koe(lead, mail, navn) {

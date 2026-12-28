@@ -8,7 +8,8 @@ export class ResendFejl extends Error {
 }
 
 export function lavResend({ noegle, fetchImpl = fetch, vent = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-  async function kald(sti, { method = "POST", body, idempotens, laes = (data) => data } = {}) {
+  let brugt = null;
+  async function kald(sti, { method = "POST", body, idempotens } = {}) {
     for (let forsoeg = 0; ; forsoeg++) {
       let svar;
       try {
@@ -23,7 +24,8 @@ export function lavResend({ noegle, fetchImpl = fetch, vent = (ms) => new Promis
         throw new ResendFejl(0, "netvaerk", "Ingen forbindelse til Resend");
       }
       const data = await svar.json().catch(() => ({}));
-      if (svar.ok) return laes(data, svar);
+      brugt = svar.headers.get("x-resend-daily-quota") ?? brugt;
+      if (svar.ok) return data;
       const kanProevesIgen = svar.status >= 500 || (svar.status === 429 && !/quota/.test(data.name || ""));
       if (kanProevesIgen && forsoeg < 2) { await vent(500 * 2 ** forsoeg); continue; }
       throw new ResendFejl(svar.status, data.name, data.message);
@@ -34,7 +36,9 @@ export function lavResend({ noegle, fetchImpl = fetch, vent = (ms) => new Promis
     send: ({ idempotens, sendes, ...mail }) => kald("/emails", { idempotens, body: { ...mail, ...(sendes ? { scheduled_at: new Date(sendes).toISOString() } : {}) } }),
     flyt: (id, sendes) => kald(`/emails/${encodeURIComponent(id)}`, { method: "PATCH", body: { scheduled_at: new Date(sendes).toISOString() } }),
     annuller: (id) => kald(`/emails/${encodeURIComponent(id)}/cancel`),
-    /** De nyeste 100 mails. `brugt` er dagens antal, som Resend kun oplyser på gratisplanen. */
-    liste: (efter) => kald(`/emails?limit=100${efter ? `&after=${encodeURIComponent(efter)}` : ""}`, { method: "GET", laes: (data, svar) => ({ ...data, brugt: svar.headers.get("x-resend-daily-quota") }) }),
+    /** De nyeste 100 mails */
+    liste: (efter) => kald(`/emails?limit=100${efter ? `&after=${encodeURIComponent(efter)}` : ""}`, { method: "GET" }),
+    /** Hvor mange mails der er sendt i dag. Resend oplyser det kun på gratisplanen, ellers er det null. */
+    get brugtIDag() { return brugt === null ? null : Number.parseInt(brugt, 10) || 0; },
   };
 }

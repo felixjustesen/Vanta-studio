@@ -485,6 +485,19 @@ test('uden for Vercel, altså lokalt, bliver botfilteret sprunget over', async (
   assert.deepEqual(a.logs, []);
 });
 
+test('kun på testadressen kan et script springe botfilteret over', async () => {
+  const robot = async () => ({ isBot: true }); const felt = { 'x-analyse-test': '1' };
+  const test_ = opret({ botId: robot }); assert.equal((await test_.kald({}, { headers: felt })).kode, 202); await test_.faerdig();
+  for (const env of [LIVE, { VERCEL_ENV: 'production' }]) assert.equal((await opret({ env, botId: robot }).kald({}, { headers: { ...PAA_SIDEN.headers, ...felt } })).kode, 403);
+});
+
+test('analyserne kan ikke bruge de mails, som kontaktformularen skal sende med', async () => {
+  const kvote = (brugt) => falskResend(undefined, () => Response.json({ object: 'list', has_more: false, data: [] }, brugt === null ? {} : { headers: { 'x-resend-daily-quota': String(brugt) } }));
+  for (const [brugt, kode] of [[null, 202], [0, 202], [80, 202], [81, 429], [100, 429]]) {
+    const a = opret({ env: LIVE, resend: kvote(brugt) }); assert.equal((await a.kald({}, PAA_SIDEN)).kode, kode, String(brugt)); await a.faerdig();
+  }
+});
+
 test('højst tre analyser i døgnet til den samme mail, også på tværs af servere', async () => {
   const proev = async (liste, body, env = {}, patch = {}) => { const a = opret({ env, resend: falskResend(undefined, () => liste) }); const r = await a.kald(body, patch); await a.faerdig(); return { r, a }; };
   const tre = [bestilt(KUNDE, 5), bestilt('KUNDE@Example.com', 600), bestilt(KUNDE, 1439)];
@@ -506,7 +519,7 @@ test('højst tyve analyser i døgnet i alt, og Vanta Studio får én mail om det
   assert.equal(r.kode, 429); assert.match(r.body.error, /grænsen for, hvor mange analyser vi laver på et døgn\. Skriv til kontakt@vantastudio\.dk/);
   assert.equal(fuldt.resend.kald.length, 1); assert.equal(fuldt.claude.kald.length, 0);
   const [{ body, headers }] = fuldt.resend.kald;
-  assert.deepEqual([body.to, body.subject, headers['Idempotency-Key']], [[INTERN], 'Dagens grænse for analyser er nået', 'analyse/loft/live/2026-12-28']); assert.match(body.text, /bestilt 20 analyser/); assert.ok(!body.text.includes(KUNDE));
+  assert.deepEqual([body.to, body.subject, headers['Idempotency-Key']], [[INTERN], 'Dagens grænse for analyser er nået', 'analyse/loft/live/2026-12-28']); assert.match(body.text, /siger nej til flere/); assert.ok(!body.text.includes(KUNDE));
   await fuldt.kald({ email: 'ny@example.com' }, PAA_SIDEN); await fuldt.faerdig();
   assert.deepEqual(fuldt.resend.kald[1].body, body, 'ens indhold, så Resend kun sender den første'); assert.deepEqual(fuldt.logs, []);
   const plads = opret({ env: LIVE, resend: falskResend(undefined, () => antal(19)) }); assert.equal((await plads.kald({}, PAA_SIDEN)).kode, 202); await plads.faerdig();
