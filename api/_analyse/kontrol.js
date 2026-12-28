@@ -13,6 +13,10 @@ const LOEFTE = /garanter|garanti for|førsteplads|nummer (?:1|et|ét) på|øvers
 const MAX_TEGN = 600;
 // Må nævnes ved navn, når de står på siden, men aldrig med en sti efter
 const TJENESTER = new Set(["booking.com", "hotels.com", "expedia.com", "tripadvisor.com", "tripadvisor.dk", "trustpilot.com", "trustpilot.dk", "facebook.com", "instagram.com", "google.com", "google.dk", "sundhed.dk"]);
+// Booking, chatbot og anden automatisering er kun med, når vi anbefaler det. At noget ikke er nødvendigt, skal kunden ikke læse om
+const AUTOMATIK = /booking|chat|automati|påmind|crm/i;
+const FRAVALG = /vi ser (?:ikke|intet|ingen)\s|ingen grund til|(?:ikke|næppe|ingen|intet)\s(?:\S+\s){0,3}?(?:nødvendig\S*|behov|relevant\S*|brug)(?=\s|[.,]|$)(?!\s(?:for\s)?at\s)/i;
+const ANBEFALING = /(?<!\p{L})(?:kan|kunne|vil|ville)(?!\p{L})/u;
 const saetninger = (tekst) => tekst.split(/(?<=[.?])\s+(?=\p{Lu})/u);
 
 /** Værtsnavnet i en adresse, eller hele teksten, hvis det er en mailadresse */
@@ -50,7 +54,8 @@ export function lavKontrol({ fakta, laest, nu }) {
   const paaId = new Map(fakta.map((f) => [f.id, f]));
   const korpus = [...fakta.map((f) => f.tekst), ...laest.sider.flatMap((s) => [s.titel, s.beskrivelse, ...s.h1, ...s.overskrifter, s.tekst])].join("\n");
   const kendteTal = talI(korpus).add(String(new Date(nu).getUTCFullYear()));
-  const kendtePriser = talI(priserI(korpus).map((pris) => pris.replace(/(\d)\s(?=\d)/g, "$1").replace(/[^\d.,]+/g, " ")).join("\n"));
+  // "Skål 301 480,00 kr." kan være 301.480 kr. eller vare 301 til 480 kr. Begge læsninger tæller som kendt
+  const kendtePriser = talI(priserI(korpus).flatMap((pris) => [pris.replace(/(\d)\s(?=\d)/g, "$1"), pris.replace(/^.*\d\s(?=\d)/, "")]).map((pris) => pris.replace(/[^\d.,]+/g, " ")).join("\n"));
   const smaaBogstaver = korpus.toLocaleLowerCase("da");
   // Kundens egne domæner og navne fra målingerne, for eksempel bookingtjenesten Bestilling.nu
   const kendteNavne = new Set([laest.domaene, laest.skrevet || "", ...fakta.flatMap((f) => [...f.tekst.matchAll(ADRESSE)].map((m) => m[0]))].map(vaertI));
@@ -119,15 +124,17 @@ export function kontroller({ analyse, fakta, laest, nu }) {
 
   const omraader = Object.keys(OMRAADER).map((navn) => {
     const punkt = analyse.omraader.find((o) => o.omraade === navn);
-    if (!punkt) return null;
+    const automatik = navn === "automatisering";
+    if (!punkt || (automatik && punkt.vurdering === "godt")) return null;
     // Er der noget galt med den ene sætning, må den anden gerne blive
     const ids = kendte(punkt.fakta);
     const gode = saetninger(rens(punkt.tekst)).filter((s) => {
+      if (FRAVALG.test(s) && (automatik || AUTOMATIK.test(s))) return false;
       const grund = ids.length ? fejlI(s, ids) : null;
       if (grund) drop(`Overblik, ${OMRAADER[navn]}`, s, grund);
       return !grund;
     });
-    if (!gode.length) return null;
+    if (!gode.length || (automatik && !ANBEFALING.test(gode.join(" ")))) return null;
     const ok = medMaaling(`Overblik, ${OMRAADER[navn]}`, { ...punkt, tekst: gode.join(" ") }, ["tekst"]);
     // Et område med et målt problem kan ikke være i orden
     if (ok && ok.vurdering === "godt" && fakta.some((f) => f.omraade === navn && f.status === "problem")) ok.vurdering = "kan_forbedres";

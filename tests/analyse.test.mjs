@@ -224,10 +224,23 @@ test('kontrollen lader et dækket svar passere og fjerner det udokumenterede', a
 
 test('priser og tider fra siden må gerne nævnes, også skrevet lidt anderledes', async () => {
   const data = await grundlag();
-  const laest = { ...data.laest, sider: data.laest.sider.map((s, i) => (i ? s : { ...s, tekst: `${s.tekst} Hjemmesider fra 4.499 kr. ekskl. moms. Farve 1.295,00 kr. Dameklip 399,-. Drift DKK 129. Kursus 2 400 kr. Åbent 09.30-17. Siden 1998.` })) };
+  const laest = { ...data.laest, sider: data.laest.sider.map((s, i) => (i ? s : { ...s, tekst: `${s.tekst} Hjemmesider fra 4.499 kr. ekskl. moms. Farve 1.295,00 kr. Dameklip 399,-. Drift DKK 129. Kursus 2 400 kr. Matcha bowl – 301 480,00 kr. Åbent 09.30-17. Siden 1998.` })) };
   const forside = (beskrivelse) => kontroller({ ...data, laest, analyse: { ...structuredClone(GODT_SVAR), forside: { titel: '', beskrivelse } } }).analyse.forside.beskrivelse;
-  for (const t of ['Hjemmesider fra 4.499 kr. ekskl. moms.', 'Hjemmesider fra 4499 kr.', 'Farve til 1.295 kr.', 'Dameklip til 399 kr.', 'Drift til 129 kr. om måneden.', 'Kursus til 2.400 kr.', 'Åbent fra kl. 9.30 til 17.']) assert.equal(forside(t), t);
-  for (const t of ['Hjemmesider fra 4.999 kr.', 'Dameklip til 1998 kr.', 'Kursus til 400 kr.', 'Åbent fra kl. 8.15.']) assert.equal(forside(t), '', t);
+  for (const t of ['Hjemmesider fra 4.499 kr. ekskl. moms.', 'Hjemmesider fra 4499 kr.', 'Farve til 1.295 kr.', 'Dameklip til 399 kr.', 'Drift til 129 kr. om måneden.', 'Kursus til 2.400 kr.', 'Skål til 480,00 kr.', 'Åbent fra kl. 9.30 til 17.']) assert.equal(forside(t), t);
+  for (const t of ['Hjemmesider fra 4.999 kr.', 'Dameklip til 1998 kr.', 'Åbent fra kl. 8.15.']) assert.equal(forside(t), '', t);
+});
+
+test('booking og chatbot bliver kun nævnt, når vi anbefaler det', async () => {
+  const data = await grundlag();
+  const tekst = (omraade, t, vurdering = 'kan_forbedres') => kontroller({ ...data, analyse: { ...structuredClone(GODT_SVAR), omraader: GODT_SVAR.omraader.map((o) => (o.omraade === omraade ? { ...o, vurdering, tekst: t } : o)) } }).analyse.omraader.find((o) => o.omraade === omraade)?.tekst;
+  const auto = (t, v) => tekst('automatisering', t, v);
+  // Den sætning, Felix faldt over, og andre af samme slags
+  for (const t of ['Kurser ligger som varer i butikken, så et særskilt bookingsystem er næppe nødvendigt.', 'Vi ser ikke behov for mere automatisering lige nu.', 'Vi ser ikke et behov for at tilføje chat.', 'Vi fandt ingen booking, men den er heller ikke nødvendig, når kurser kan købes i kurven.', 'Kunderne har ikke brug for en chatbot.', 'Vi fandt ingen online booking.']) assert.equal(auto(t), undefined, t);
+  assert.equal(auto('Kunderne kan selv booke tid online, og det sparer dig for opkald.', 'godt'), undefined);
+  const besked = 'En besked om nye kursusdatoer kan spare dig for at skrive til kunderne én ad gangen.';
+  assert.equal(auto(`Et særskilt bookingsystem er næppe nødvendigt. ${besked}`), besked);
+  for (const t of ['En kalender kan vise ledige tider, så kunden ikke har brug for at ringe.', 'Med online booking vil det ikke være nødvendigt at aftale tider på mail.']) assert.equal(auto(t), t);
+  assert.equal(tekst('hjemmeside', 'Telefonnummeret står øverst. En chatbot er ikke relevant her.'), 'Telefonnummeret står øverst.');
 });
 
 test('kontrollen retter vurderinger, steder, søgetal og titler', async () => {
@@ -241,7 +254,7 @@ test('kontrollen retter vurderinger, steder, søgetal og titler', async () => {
   } });
   assert.match(r.analyse.indledning, /^Vi har gennemgået salonsaks\.dk/);
   assert.equal(r.analyse.forside.titel, ''); assert.match(r.analyse.forside.beskrivelse, /^Klipning/);
-  assert.deepEqual(r.analyse.omraader.map((o) => o.vurdering), ['kan_forbedres', 'kan_forbedres', 'kan_forbedres', 'godt']);
+  assert.deepEqual(r.analyse.omraader.map((o) => o.vurdering), ['kan_forbedres', 'kan_forbedres', 'kan_forbedres']);
   assert.deepEqual(r.analyse.soegninger.nu, ['frisør i Odense']);
   assert.deepEqual(r.analyse.soegninger.forslag.map((f) => f.soegning), ['dameklip odense']);
   assert.equal(r.fjernet.length, 4);
