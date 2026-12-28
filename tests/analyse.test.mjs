@@ -57,9 +57,9 @@ const GODT_SVAR = {
   ],
   forside: { titel: 'Frisør i Odense til herrer og damer | Salon Saks', beskrivelse: '' },
   omraader: [
-    { omraade: 'soegning', vurdering: 'kan_forbedres', tekst: 'Titler og beskrivelser trænger til arbejde.', fakta: ['F4'] },
-    { omraade: 'ai', vurdering: 'mangler', tekst: 'Vi fandt ikke strukturerede data.', fakta: ['F1'] },
-    { omraade: 'hjemmeside', vurdering: 'godt', tekst: 'Kunden kan tage kontakt fra alle sider.', fakta: ['F2'] },
+    { omraade: 'soegning', vurdering: 'kan_forbedres', tekst: 'Titler og beskrivelser trænger til arbejde.', fakta: ['F4'], citat: { sti: '', tekst: '' } },
+    { omraade: 'ai', vurdering: 'mangler', tekst: 'Vi fandt ikke strukturerede data.', fakta: ['F1'], citat: { sti: '', tekst: '' } },
+    { omraade: 'hjemmeside', vurdering: 'godt', tekst: 'Kunden kan tage kontakt fra alle sider.', fakta: ['F2'], citat: { sti: '', tekst: '' } },
   ],
   automatisering: { loesning: 'online booking', tekst: 'Online booking ville spare dig for opkald.' },
   soegninger: { nu: ['frisør i Odense'], forslag: [{ soegning: 'herreklip odense', hvorfor: 'Siden nævner herrer, men har ikke et afsnit om herreklip.' }] },
