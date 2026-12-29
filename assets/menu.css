@@ -63,3 +63,10 @@ html.vm-lock,html.vm-lock body{overflow:hidden}
 .bottom-links,nav.bottom-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px}
 .bottom-links a{color:inherit;text-decoration:none;transition:color .3s}
 .bottom-links a:hover{color:#fff}
+
+/* Genveje i toppen: samme plads på alle sider, midt i bjælken */
+.bar-links{display:none;position:absolute;left:50%;top:50%;gap:clamp(20px,2.4vw,38px);transform:translate(-50%,-50%);white-space:nowrap}
+.bar-links a{padding:8px 0;color:rgba(255,255,255,.85);text-decoration:none;transition:color .3s}
+.bar-links a:hover{color:#fff}
+.bar-links a[aria-current]{color:#fff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:7px}
+@media (min-width:900px){.bar-links{display:flex}}
